@@ -1694,36 +1694,6 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
           )}
         </div>
 
-        {/* Status Filter Dropdown List */}
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-          <label
-            htmlFor="agency-status-selector"
-            className="flex items-center gap-1.5 text-xs font-semibold text-slate-300 shrink-0"
-          >
-            <Filter className="w-4 h-4 text-cyan-400 shrink-0" />
-            <span>Status:</span>
-          </label>
-          <select
-            id="agency-status-selector"
-            value={statusFilter || ''}
-            onChange={(e) => {
-              const val = e.target.value as QuickStatusFilter | '';
-              setStatusFilter(val ? val : null);
-            }}
-            className="syncz-agency-select w-full sm:max-w-md px-3 py-2 rounded-xl bg-slate-950 border border-cyan-500/45 text-xs font-semibold text-white focus:outline-none focus:border-cyan-400 transition-colors cursor-pointer"
-          >
-            <option value="">Todos os status...</option>
-            <option value="Aprovado">Aprovados ({statusFilterCounts.Aprovado})</option>
-            <option value="Reprovado">Reprovados ({statusFilterCounts.Reprovado})</option>
-            <option value="Comitê">Comitê ({statusFilterCounts.Comitê})</option>
-            <option value="Remarcar">Remarcar ({statusFilterCounts.Remarcar})</option>
-            <option value="Não compareceu">
-              Não compareceu ({statusFilterCounts['Não compareceu']})
-            </option>
-            <option value="Pendentes">Pendentes ({statusFilterCounts.Pendentes})</option>
-          </select>
-        </div>
-
         {/* Action Buttons: Horários em Lote & Horário Avulso - na linha acima da semana atual */}
         <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2">
           <button
@@ -1842,13 +1812,20 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
           </div>
         </div>
 
-        {/* Two Buttons below the days: Horários da Semana & Agendados */}
-        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2">
+        {/* Buttons below the days: Horários da Semana, Agendados, Pendentes, Comitê & Status Filter */}
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap lg:flex-nowrap items-center gap-1.5 sm:gap-2">
           <button
             type="button"
-            onClick={() => setActiveTab('calendar')}
-            className={`flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer border ${
-              activeTab === 'calendar'
+            onClick={() => {
+              setActiveTab('calendar');
+              if (statusFilter === 'Pendentes' || statusFilter === 'Comitê') {
+                setStatusFilter(null);
+              }
+            }}
+            className={`flex items-center justify-center sm:justify-start gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer border shrink-0 ${
+              activeTab === 'calendar' &&
+              statusFilter !== 'Pendentes' &&
+              statusFilter !== 'Comitê'
                 ? 'bg-gradient-to-r from-cyan-500 via-blue-500 to-indigo-500 text-white border-cyan-300/70 shadow-md shadow-cyan-500/25'
                 : 'syncz-filter-chip bg-slate-950 border-cyan-500/45 text-slate-300 hover:text-white hover:border-cyan-400'
             }`}
@@ -1861,9 +1838,16 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
 
           <button
             type="button"
-            onClick={() => setActiveTab('bookings')}
-            className={`flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer border ${
-              activeTab === 'bookings'
+            onClick={() => {
+              setActiveTab('bookings');
+              if (statusFilter === 'Pendentes' || statusFilter === 'Comitê') {
+                setStatusFilter(null);
+              }
+            }}
+            className={`flex items-center justify-center sm:justify-start gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer border shrink-0 ${
+              activeTab === 'bookings' &&
+              statusFilter !== 'Pendentes' &&
+              statusFilter !== 'Comitê'
                 ? 'bg-gradient-to-r from-cyan-500 via-blue-500 to-indigo-500 text-white border-cyan-300/70 shadow-md shadow-indigo-500/25'
                 : 'syncz-filter-chip bg-slate-950 border-cyan-500/45 text-slate-300 hover:text-white hover:border-cyan-400'
             }`}
@@ -1871,6 +1855,92 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
             <CalendarCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             <span className="truncate">Agendados ({confirmedBookings.length})</span>
           </button>
+
+          <button
+            type="button"
+            disabled={statusFilterCounts.Pendentes === 0 && statusFilter !== 'Pendentes'}
+            onClick={() => {
+              if (statusFilter === 'Pendentes') {
+                setStatusFilter(null);
+              } else {
+                setStatusFilter('Pendentes');
+                setActiveTab('bookings');
+              }
+            }}
+            title={
+              statusFilterCounts.Pendentes > 0
+                ? 'Visualizar agendas passadas que ainda não tiveram seleção de status'
+                : 'Não há agendas pendentes no momento'
+            }
+            className={`flex items-center justify-center sm:justify-start gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold transition-all border shrink-0 ${
+              statusFilter === 'Pendentes'
+                ? 'bg-gradient-to-r from-cyan-500 via-blue-500 to-indigo-500 text-white border-cyan-300/70 shadow-md shadow-indigo-500/25 cursor-pointer'
+                : statusFilterCounts.Pendentes > 0
+                  ? 'syncz-filter-chip bg-slate-950 border-cyan-500/45 text-slate-300 hover:text-white hover:border-cyan-400 cursor-pointer'
+                  : 'bg-slate-950/50 border-slate-800 text-slate-500 opacity-50 cursor-not-allowed'
+            }`}
+          >
+            <AlertCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+            <span className="truncate">Pendentes ({statusFilterCounts.Pendentes})</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={statusFilterCounts.Comitê === 0 && statusFilter !== 'Comitê'}
+            onClick={() => {
+              if (statusFilter === 'Comitê') {
+                setStatusFilter(null);
+              } else {
+                setStatusFilter('Comitê');
+                setActiveTab('bookings');
+              }
+            }}
+            title={
+              statusFilterCounts.Comitê > 0
+                ? 'Visualizar agendamentos com status Comitê'
+                : 'Não há agendamentos em Comitê no momento'
+            }
+            className={`flex items-center justify-center sm:justify-start gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold transition-all border shrink-0 ${
+              statusFilter === 'Comitê'
+                ? 'bg-gradient-to-r from-cyan-500 via-blue-500 to-indigo-500 text-white border-cyan-300/70 shadow-md shadow-indigo-500/25 cursor-pointer'
+                : statusFilterCounts.Comitê > 0
+                  ? 'syncz-filter-chip bg-slate-950 border-cyan-500/45 text-slate-300 hover:text-white hover:border-cyan-400 cursor-pointer'
+                  : 'bg-slate-950/50 border-slate-800 text-slate-500 opacity-50 cursor-not-allowed'
+            }`}
+          >
+            <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+            <span className="truncate">Comitê ({statusFilterCounts.Comitê})</span>
+          </button>
+
+          {/* Status Filter Dropdown List */}
+          <div className="col-span-2 sm:col-span-1 flex items-center gap-1.5 min-w-0">
+            <label
+              htmlFor="agency-status-selector"
+              className="flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-slate-300 shrink-0"
+            >
+              <Filter className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+              <span>Status:</span>
+            </label>
+            <select
+              id="agency-status-selector"
+              value={statusFilter || ''}
+              onChange={(e) => {
+                const val = e.target.value as QuickStatusFilter | '';
+                setStatusFilter(val ? val : null);
+              }}
+              className="syncz-agency-select w-full sm:w-40 md:w-44 px-2.5 py-2 rounded-xl bg-slate-950 border border-cyan-500/45 text-[11px] sm:text-xs font-semibold text-white focus:outline-none focus:border-cyan-400 transition-colors cursor-pointer"
+            >
+              <option value="">Todos os status...</option>
+              <option value="Aprovado">Aprovados ({statusFilterCounts.Aprovado})</option>
+              <option value="Reprovado">Reprovados ({statusFilterCounts.Reprovado})</option>
+              <option value="Comitê">Comitê ({statusFilterCounts.Comitê})</option>
+              <option value="Remarcar">Remarcar ({statusFilterCounts.Remarcar})</option>
+              <option value="Não compareceu">
+                Não compareceu ({statusFilterCounts['Não compareceu']})
+              </option>
+              <option value="Pendentes">Pendentes ({statusFilterCounts.Pendentes})</option>
+            </select>
+          </div>
         </div>
       </div>
 
