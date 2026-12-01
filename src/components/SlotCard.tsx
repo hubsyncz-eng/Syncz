@@ -30,6 +30,7 @@ interface SlotCardProps {
   onBookSlot?: (slot: TimeSlot, booking?: Booking) => void;
   isPartnerView?: boolean;
   isConstrutoraView?: boolean;
+  showAgencyTag?: boolean;
 }
 
 const OUTCOME_OPTIONS: {
@@ -98,6 +99,7 @@ export const SlotCard: React.FC<SlotCardProps> = ({
   onBookSlot,
   isPartnerView = false,
   isConstrutoraView = false,
+  showAgencyTag = false,
 }) => {
   const {
     currentUser,
@@ -378,14 +380,18 @@ export const SlotCard: React.FC<SlotCardProps> = ({
            - Desktop: Left side has Agency Tag (in Construtora view) above Time & Date; right side has 2 columns (Col 1: Client Name over CPF; Col 2: Partner over Value) + action icons.
            - Mobile: Top row has Agency Tag + Time & Date + action icons; bottom section stacks Client Name, CPF, Partner, Value. */
         <div className="grid grid-cols-[1fr_auto] md:grid-cols-[minmax(215px,0.95fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_auto] items-center gap-x-2 gap-y-2 md:gap-x-4 md:gap-y-0">
-          {/* Lado esquerdo: Tag da Agência (na visão construtora) acima de Horário e Data */}
+          {/* Lado esquerdo: Tag da Agência (na visão construtora ou filtro de status do parceiro) acima de Horário e Data */}
           <div className="order-1 md:order-1 flex flex-col items-start justify-center gap-1.5 min-w-0">
-            {isReadOnlyConstrutora && construtoraAgencyTag && (
+            {(isReadOnlyConstrutora || showAgencyTag) && construtoraAgencyTag && (
               <span
-                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-cyan-500/15 border border-cyan-500/35 text-cyan-300 text-xs font-bold max-w-full truncate"
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg border text-xs font-bold max-w-full truncate shadow-sm ${
+                  currentOutcomeConfig
+                    ? currentOutcomeConfig.iconBtnClass
+                    : 'syncz-available-icon-btn bg-slate-800/80 text-slate-400 border-slate-700'
+                }`}
                 title={construtoraAgencyTag}
               >
-                <Building2 className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                <Building2 className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">{construtoraAgencyTag}</span>
               </span>
             )}

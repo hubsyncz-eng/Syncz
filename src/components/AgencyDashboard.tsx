@@ -47,6 +47,7 @@ import {
   RefreshCw,
   UserX,
   AlertCircle,
+  Filter,
 } from 'lucide-react';
 
 type QuickStatusFilter =
@@ -1693,111 +1694,34 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
           )}
         </div>
 
-        {/* Status Filter Buttons: Aprovados, Reprovados, Comitê, Remarcar, Não compareceu, Pendentes */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() =>
-              setStatusFilter((prev) => (prev === 'Aprovado' ? null : 'Aprovado'))
-            }
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer border ${
-              statusFilter === 'Aprovado'
-                ? 'bg-[#00a8ff]/20 text-[#00a8ff] border-[#00a8ff] shadow-sm'
-                : 'syncz-filter-chip bg-slate-950 border-cyan-500/45 text-slate-300 hover:text-white hover:border-[#00a8ff]'
-            }`}
+        {/* Status Filter Dropdown List */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+          <label
+            htmlFor="agency-status-selector"
+            className="flex items-center gap-1.5 text-xs font-semibold text-slate-300 shrink-0"
           >
-            <CheckCircle2 className="w-3.5 h-3.5 text-[#00a8ff] shrink-0" />
-            <span>Aprovados ({statusFilterCounts.Aprovado})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              setStatusFilter((prev) => (prev === 'Reprovado' ? null : 'Reprovado'))
-            }
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer border ${
-              statusFilter === 'Reprovado'
-                ? 'bg-rose-500/20 text-rose-300 border-rose-400 shadow-sm'
-                : 'syncz-filter-chip bg-slate-950 border-cyan-500/45 text-slate-300 hover:text-white hover:border-rose-400'
-            }`}
+            <Filter className="w-4 h-4 text-cyan-400 shrink-0" />
+            <span>Status:</span>
+          </label>
+          <select
+            id="agency-status-selector"
+            value={statusFilter || ''}
+            onChange={(e) => {
+              const val = e.target.value as QuickStatusFilter | '';
+              setStatusFilter(val ? val : null);
+            }}
+            className="syncz-agency-select w-full sm:max-w-md px-3 py-2 rounded-xl bg-slate-950 border border-cyan-500/45 text-xs font-semibold text-white focus:outline-none focus:border-cyan-400 transition-colors cursor-pointer"
           >
-            <XCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-            <span>Reprovados ({statusFilterCounts.Reprovado})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              setStatusFilter((prev) => (prev === 'Comitê' ? null : 'Comitê'))
-            }
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer border ${
-              statusFilter === 'Comitê'
-                ? 'bg-violet-500/20 text-violet-300 border-violet-400 shadow-sm'
-                : 'syncz-filter-chip bg-slate-950 border-cyan-500/45 text-slate-300 hover:text-white hover:border-violet-400'
-            }`}
-          >
-            <Users className="w-3.5 h-3.5 text-violet-400 shrink-0" />
-            <span>Comitê ({statusFilterCounts.Comitê})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              setStatusFilter((prev) => (prev === 'Remarcar' ? null : 'Remarcar'))
-            }
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer border ${
-              statusFilter === 'Remarcar'
-                ? 'bg-amber-500/20 text-amber-300 border-amber-400 shadow-sm'
-                : 'syncz-filter-chip bg-slate-950 border-cyan-500/45 text-slate-300 hover:text-white hover:border-amber-400'
-            }`}
-          >
-            <RefreshCw className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-            <span>Remarcar ({statusFilterCounts.Remarcar})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              setStatusFilter((prev) =>
-                prev === 'Não compareceu' ? null : 'Não compareceu'
-              )
-            }
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer border ${
-              statusFilter === 'Não compareceu'
-                ? 'bg-orange-500/20 text-orange-300 border-orange-400 shadow-sm'
-                : 'syncz-filter-chip bg-slate-950 border-cyan-500/45 text-slate-300 hover:text-white hover:border-orange-400'
-            }`}
-          >
-            <UserX className="w-3.5 h-3.5 text-orange-400 shrink-0" />
-            <span>Não compareceu ({statusFilterCounts['Não compareceu']})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              setStatusFilter((prev) => (prev === 'Pendentes' ? null : 'Pendentes'))
-            }
-            title="Exibe agendas passadas que ainda não tiveram seleção de status"
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer border ${
-              statusFilter === 'Pendentes'
-                ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400 shadow-sm'
-                : 'syncz-filter-chip bg-slate-950 border-cyan-500/45 text-slate-300 hover:text-white hover:border-cyan-400'
-            }`}
-          >
-            <AlertCircle className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-            <span>Pendentes ({statusFilterCounts.Pendentes})</span>
-          </button>
-
-          {statusFilter && (
-            <button
-              type="button"
-              onClick={() => setStatusFilter(null)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-              <span>Limpar filtro</span>
-            </button>
-          )}
+            <option value="">Todos os status...</option>
+            <option value="Aprovado">Aprovados ({statusFilterCounts.Aprovado})</option>
+            <option value="Reprovado">Reprovados ({statusFilterCounts.Reprovado})</option>
+            <option value="Comitê">Comitê ({statusFilterCounts.Comitê})</option>
+            <option value="Remarcar">Remarcar ({statusFilterCounts.Remarcar})</option>
+            <option value="Não compareceu">
+              Não compareceu ({statusFilterCounts['Não compareceu']})
+            </option>
+            <option value="Pendentes">Pendentes ({statusFilterCounts.Pendentes})</option>
+          </select>
         </div>
 
         {/* Action Buttons: Horários em Lote & Horário Avulso - na linha acima da semana atual */}

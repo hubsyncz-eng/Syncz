@@ -1960,147 +1960,71 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
           )}
         </div>
 
-        {/* Status Filter Buttons: Aprovados, Reprovados, Comitê, Remarcar, Não compareceu, Pendentes */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() =>
-              setStatusFilter((prev) => (prev === 'Aprovado' ? null : 'Aprovado'))
-            }
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer border ${
-              statusFilter === 'Aprovado'
-                ? 'bg-[#00a8ff]/20 text-[#00a8ff] border-[#00a8ff] shadow-sm'
-                : 'syncz-filter-chip bg-slate-950 border-cyan-500/45 text-slate-300 hover:text-white hover:border-[#00a8ff]'
-            }`}
-          >
-            <CheckCircle2 className="w-3.5 h-3.5 text-[#00a8ff] shrink-0" />
-            <span>Aprovados ({statusFilterCounts.Aprovado})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              setStatusFilter((prev) => (prev === 'Reprovado' ? null : 'Reprovado'))
-            }
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer border ${
-              statusFilter === 'Reprovado'
-                ? 'bg-rose-500/20 text-rose-300 border-rose-400 shadow-sm'
-                : 'syncz-filter-chip bg-slate-950 border-cyan-500/45 text-slate-300 hover:text-white hover:border-rose-400'
-            }`}
-          >
-            <XCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-            <span>Reprovados ({statusFilterCounts.Reprovado})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              setStatusFilter((prev) => (prev === 'Comitê' ? null : 'Comitê'))
-            }
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer border ${
-              statusFilter === 'Comitê'
-                ? 'bg-violet-500/20 text-violet-300 border-violet-400 shadow-sm'
-                : 'syncz-filter-chip bg-slate-950 border-cyan-500/45 text-slate-300 hover:text-white hover:border-violet-400'
-            }`}
-          >
-            <Users className="w-3.5 h-3.5 text-violet-400 shrink-0" />
-            <span>Comitê ({statusFilterCounts.Comitê})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              setStatusFilter((prev) => (prev === 'Remarcar' ? null : 'Remarcar'))
-            }
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer border ${
-              statusFilter === 'Remarcar'
-                ? 'bg-amber-500/20 text-amber-300 border-amber-400 shadow-sm'
-                : 'syncz-filter-chip bg-slate-950 border-cyan-500/45 text-slate-300 hover:text-white hover:border-amber-400'
-            }`}
-          >
-            <RefreshCw className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-            <span>Remarcar ({statusFilterCounts.Remarcar})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              setStatusFilter((prev) =>
-                prev === 'Não compareceu' ? null : 'Não compareceu'
-              )
-            }
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer border ${
-              statusFilter === 'Não compareceu'
-                ? 'bg-orange-500/20 text-orange-300 border-orange-400 shadow-sm'
-                : 'syncz-filter-chip bg-slate-950 border-cyan-500/45 text-slate-300 hover:text-white hover:border-orange-400'
-            }`}
-          >
-            <UserX className="w-3.5 h-3.5 text-orange-400 shrink-0" />
-            <span>Não compareceu ({statusFilterCounts['Não compareceu']})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              setStatusFilter((prev) => (prev === 'Pendentes' ? null : 'Pendentes'))
-            }
-            title="Exibe agendas passadas que ainda não tiveram seleção de status"
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer border ${
-              statusFilter === 'Pendentes'
-                ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400 shadow-sm'
-                : 'syncz-filter-chip bg-slate-950 border-cyan-500/45 text-slate-300 hover:text-white hover:border-cyan-400'
-            }`}
-          >
-            <AlertCircle className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-            <span>Pendentes ({statusFilterCounts.Pendentes})</span>
-          </button>
-
-          {statusFilter && (
-            <button
-              type="button"
-              onClick={() => setStatusFilter(null)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer"
+        {/* Agency Selector & Status Filter Dropdown List side by side on desktop */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
+            <label
+              htmlFor="partner-agency-selector"
+              className="flex items-center gap-1.5 text-xs font-semibold text-slate-300 shrink-0"
             >
-              <X className="w-3.5 h-3.5" />
-              <span>Limpar filtro</span>
-            </button>
-          )}
-        </div>
+              <Building2 className="w-4 h-4 text-cyan-400 shrink-0" />
+              <span>Agência:</span>
+            </label>
+            <select
+              id="partner-agency-selector"
+              value={selectedAgencyId}
+              onChange={(e) => {
+                const newAgencyId = e.target.value;
+                setSelectedAgencyId(newAgencyId);
+                const found = agencies.find((ag) => ag.id === newAgencyId);
+                if (found) {
+                  setCurrentAgency(found);
+                }
+              }}
+              className="syncz-agency-select w-full px-3 py-2 rounded-xl bg-slate-950 border border-cyan-500/45 text-xs font-semibold text-white focus:outline-none focus:border-cyan-400 transition-colors cursor-pointer"
+            >
+              {(isConstrutora || allowedAgencies.length !== 1) && (
+                <option value="">
+                  {isConstrutora ? 'Todas as agências...' : 'Selecione uma agência...'}
+                </option>
+              )}
+              {allowedAgencies.map((ag) => (
+                <option key={ag.id} value={ag.id}>
+                  {ag.name}
+                  {ag.city ? ` — ${ag.city}${ag.state ? `/${ag.state}` : ''}` : ''}
+                </option>
+              ))}
+            </select>
+          </div>
 
-        {/* Agency Selector above Semana Atual (without divider line) */}
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-          <label
-            htmlFor="partner-agency-selector"
-            className="flex items-center gap-1.5 text-xs font-semibold text-slate-300 shrink-0"
-          >
-            <Building2 className="w-4 h-4 text-cyan-400 shrink-0" />
-            <span>Agência:</span>
-          </label>
-          <select
-            id="partner-agency-selector"
-            value={selectedAgencyId}
-            onChange={(e) => {
-              const newAgencyId = e.target.value;
-              setSelectedAgencyId(newAgencyId);
-              const found = agencies.find((ag) => ag.id === newAgencyId);
-              if (found) {
-                setCurrentAgency(found);
-              }
-            }}
-            className="syncz-agency-select w-full sm:max-w-md px-3 py-2 rounded-xl bg-slate-950 border border-cyan-500/45 text-xs font-semibold text-white focus:outline-none focus:border-cyan-400 transition-colors cursor-pointer"
-          >
-            {(isConstrutora || allowedAgencies.length !== 1) && (
-              <option value="">
-                {isConstrutora ? 'Todas as agências...' : 'Selecione uma agência...'}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
+            <label
+              htmlFor="partner-status-selector"
+              className="flex items-center gap-1.5 text-xs font-semibold text-slate-300 shrink-0"
+            >
+              <Filter className="w-4 h-4 text-cyan-400 shrink-0" />
+              <span>Status:</span>
+            </label>
+            <select
+              id="partner-status-selector"
+              value={statusFilter || ''}
+              onChange={(e) => {
+                const val = e.target.value as QuickStatusFilter | '';
+                setStatusFilter(val ? val : null);
+              }}
+              className="syncz-agency-select w-full px-3 py-2 rounded-xl bg-slate-950 border border-cyan-500/45 text-xs font-semibold text-white focus:outline-none focus:border-cyan-400 transition-colors cursor-pointer"
+            >
+              <option value="">Todos os status...</option>
+              <option value="Aprovado">Aprovados ({statusFilterCounts.Aprovado})</option>
+              <option value="Reprovado">Reprovados ({statusFilterCounts.Reprovado})</option>
+              <option value="Comitê">Comitê ({statusFilterCounts.Comitê})</option>
+              <option value="Remarcar">Remarcar ({statusFilterCounts.Remarcar})</option>
+              <option value="Não compareceu">
+                Não compareceu ({statusFilterCounts['Não compareceu']})
               </option>
-            )}
-            {allowedAgencies.map((ag) => (
-              <option key={ag.id} value={ag.id}>
-                {ag.name}
-                {ag.city ? ` — ${ag.city}${ag.state ? `/${ag.state}` : ''}` : ''}
-              </option>
-            ))}
-          </select>
+              <option value="Pendentes">Pendentes ({statusFilterCounts.Pendentes})</option>
+            </select>
+          </div>
         </div>
 
         {/* Week Tag + Day Filter Chips (Side by side on desktop) */}
@@ -2232,8 +2156,8 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
         </div>
       </div>
 
-      {/* TAB 1: AVAILABLE SLOTS EXPLORER */}
-      {activeTab === 'available_slots' && (
+      {/* TAB 1: AVAILABLE SLOTS EXPLORER (when no status filter is active) */}
+      {activeTab === 'available_slots' && !statusFilter && (
         <div className="space-y-4">
           {!selectedAgencyId && !isConstrutora && !isFilteringAcrossAllDates ? (
             <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-10 text-center text-slate-400 text-xs">
@@ -2243,11 +2167,9 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
             <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-10 text-center text-slate-400 text-xs">
               {searchTerm.trim()
                 ? `Nenhum agendamento encontrado para "${searchTerm}".`
-                : statusFilter
-                  ? `Nenhum agendamento encontrado com o filtro "${statusFilter === 'Aprovado' ? 'Aprovados' : statusFilter === 'Reprovado' ? 'Reprovados' : statusFilter}".`
-                  : isTodayMode
-                    ? 'Nenhum horário aberto para este dia nesta agência.'
-                    : 'Nenhum horário aberto para esta semana nesta agência.'}
+                : isTodayMode
+                  ? 'Nenhum horário aberto para este dia nesta agência.'
+                  : 'Nenhum horário aberto para esta semana nesta agência.'}
             </div>
           ) : (
             /* Weekly Slots List Directly on Background */
@@ -2282,6 +2204,7 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
                             onBookSlot={isConstrutora ? undefined : handlePartnerBookSlot}
                             isPartnerView={!isConstrutora}
                             isConstrutoraView={isConstrutora}
+                            showAgencyTag={isConstrutora}
                           />
                         );
                       })}
@@ -2294,8 +2217,8 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
         </div>
       )}
 
-      {/* TAB 2: MY BOOKINGS */}
-      {activeTab === 'my_bookings' && (
+      {/* TAB 2: MY BOOKINGS (or when a status filter is selected in the header) */}
+      {(activeTab === 'my_bookings' || Boolean(statusFilter)) && (
         <div className="space-y-3">
           {myBookings.length === 0 ? (
             <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-12 text-center text-slate-400">
@@ -2303,16 +2226,20 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
               <h3 className="text-lg font-bold text-white mb-1">
                 {searchTerm.trim()
                   ? `Nenhum agendamento encontrado para "${searchTerm}"`
-                  : `Nenhum agendamento ativo para ${activePartner.name}`}
+                  : statusFilter
+                    ? `Nenhum agendamento encontrado com o filtro "${statusFilter === 'Aprovado' ? 'Aprovados' : statusFilter === 'Reprovado' ? 'Reprovados' : statusFilter}"`
+                    : `Nenhum agendamento ativo para ${activePartner.name}`}
               </h3>
               <p className="text-xs text-slate-400 max-w-md mx-auto mb-4">
                 {searchTerm.trim()
                   ? 'Verifique se o nome do cliente, parceiro, construtora ou CPF foram digitados corretamente.'
-                  : isConstrutora
-                    ? 'Consulte a aba de horários da semana para visualizar a agenda.'
-                    : 'Explore a aba de horários da semana e clique em um horário aberto para preencher os dados do agendamento com confirmação automática imediata.'}
+                  : statusFilter
+                    ? 'Clique em outro filtro de status ou limpe o filtro para visualizar os demais agendamentos.'
+                    : isConstrutora
+                      ? 'Consulte a aba de horários da semana para visualizar a agenda.'
+                      : 'Explore a aba de horários da semana e clique em um horário aberto para preencher os dados do agendamento com confirmação automática imediata.'}
               </p>
-              {!searchTerm.trim() && (
+              {!searchTerm.trim() && !statusFilter && (
                 <button
                   type="button"
                   onClick={() => setActiveTab('available_slots')}
@@ -2351,6 +2278,7 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
                     onBookSlot={isConstrutora ? undefined : handlePartnerBookSlot}
                     isPartnerView={!isConstrutora}
                     isConstrutoraView={isConstrutora}
+                    showAgencyTag
                   />
                 );
               })}
