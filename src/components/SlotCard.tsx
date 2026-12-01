@@ -268,6 +268,12 @@ export const SlotCard: React.FC<SlotCardProps> = ({
   const cleanAgencyName = (slotAgency?.name || '')
     .trim()
     .replace(/^ag[êe]ncia\s+/i, '');
+  const rawAgencyName = (slotAgency?.name || '').trim();
+  const construtoraAgencyTag = rawAgencyName
+    ? /^ag[êe]ncia\b/i.test(rawAgencyName)
+      ? rawAgencyName
+      : `Agência ${rawAgencyName}`
+    : '';
   const agencyAddress = (slotAgency?.address || '').trim();
   const agencyCity = (slotAgency?.city || '').trim();
   const agencyLocation = [agencyAddress, agencyCity].filter(Boolean).join(' ');
@@ -369,14 +375,43 @@ export const SlotCard: React.FC<SlotCardProps> = ({
         </div>
       ) : booking ? (
         /* Booked Slot:
-           - Desktop: Left side has only Time & Date centered (matching available slots); right side has 2 columns (Col 1: Client Name over CPF; Col 2: Partner over Value) + action icons.
-           - Mobile: Top row has Time & Date + action icons; bottom section stacks Client Name, CPF, Partner, Value. */
+           - Desktop: Left side has Agency Tag (in Construtora view) above Time & Date; right side has 2 columns (Col 1: Client Name over CPF; Col 2: Partner over Value) + action icons.
+           - Mobile: Top row has Agency Tag + Time & Date + action icons; bottom section stacks Client Name, CPF, Partner, Value. */
         <div className="grid grid-cols-[1fr_auto] md:grid-cols-[minmax(215px,0.95fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_auto] items-center gap-x-2 gap-y-2 md:gap-x-4 md:gap-y-0">
-          {/* Lado esquerdo: Apenas Horário e Data, centralizado */}
-          <div className="order-1 md:order-1 flex items-center gap-1.5 text-base font-semibold text-white min-w-0 flex-wrap">
-            <div className="flex items-center gap-2 shrink-0">
-              <Clock
-                className={`syncz-booking-meta-icon w-[18px] h-[18px] shrink-0 ${
+          {/* Lado esquerdo: Tag da Agência (na visão construtora) acima de Horário e Data */}
+          <div className="order-1 md:order-1 flex flex-col items-start justify-center gap-1.5 min-w-0">
+            {isReadOnlyConstrutora && construtoraAgencyTag && (
+              <span
+                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-cyan-500/15 border border-cyan-500/35 text-cyan-300 text-xs font-bold max-w-full truncate"
+                title={construtoraAgencyTag}
+              >
+                <Building2 className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                <span className="truncate">{construtoraAgencyTag}</span>
+              </span>
+            )}
+            <div className="flex items-center gap-1.5 text-base font-semibold text-white min-w-0 flex-wrap">
+              <div className="flex items-center gap-2 shrink-0">
+                <Clock
+                  className={`syncz-booking-meta-icon w-[18px] h-[18px] shrink-0 ${
+                    booking.outcome === 'Reprovado'
+                      ? 'text-rose-400'
+                      : booking.outcome === 'Aprovado'
+                        ? 'text-[#00a8ff]'
+                        : booking.outcome === 'Comitê'
+                          ? 'text-violet-400'
+                          : booking.outcome === 'Remarcar'
+                            ? 'text-amber-400'
+                            : booking.outcome === 'Não compareceu'
+                              ? 'text-orange-400'
+                              : 'text-slate-400'
+                  }`}
+                />
+                <span className="syncz-booking-meta-text syncz-booking-time-text text-base font-extrabold text-white shrink-0">
+                  {slot.startTime}
+                </span>
+              </div>
+              <span
+                className={`syncz-booking-date-text text-base font-semibold truncate ${
                   booking.outcome === 'Reprovado'
                     ? 'text-rose-400'
                     : booking.outcome === 'Aprovado'
@@ -389,28 +424,10 @@ export const SlotCard: React.FC<SlotCardProps> = ({
                             ? 'text-orange-400'
                             : 'text-slate-400'
                 }`}
-              />
-              <span className="syncz-booking-meta-text syncz-booking-time-text text-base font-extrabold text-white shrink-0">
-                {slot.startTime}
+              >
+                - {formatPortugueseDate(slot.date)}
               </span>
             </div>
-            <span
-              className={`syncz-booking-date-text text-base font-semibold truncate ${
-                booking.outcome === 'Reprovado'
-                  ? 'text-rose-400'
-                  : booking.outcome === 'Aprovado'
-                    ? 'text-[#00a8ff]'
-                    : booking.outcome === 'Comitê'
-                      ? 'text-violet-400'
-                      : booking.outcome === 'Remarcar'
-                        ? 'text-amber-400'
-                        : booking.outcome === 'Não compareceu'
-                          ? 'text-orange-400'
-                          : 'text-slate-400'
-              }`}
-            >
-              - {formatPortugueseDate(slot.date)}
-            </span>
           </div>
 
           {/* Duas colunas à direita no desktop (1ª: Nome e embaixo CPF | 2ª: Parceiro e embaixo Valor) */}
