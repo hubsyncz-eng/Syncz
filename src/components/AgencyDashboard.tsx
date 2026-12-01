@@ -43,7 +43,20 @@ import {
   Building2,
   BarChart3,
   MapPin,
+  XCircle,
+  RefreshCw,
+  UserX,
+  AlertCircle,
 } from 'lucide-react';
+
+type QuickStatusFilter =
+  | 'Aprovado'
+  | 'Reprovado'
+  | 'Comitê'
+  | 'Remarcar'
+  | 'Não compareceu'
+  | 'Pendentes'
+  | null;
 
 interface AgencyDashboardProps {
   onOpenBatchModal: () => void;
@@ -501,6 +514,9 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
   // Search filter by partner, construtora, client name, or client CPF
   const [searchTerm, setSearchTerm] = useState('');
 
+  // Status filter (Aprovados, Reprovados, Remarcar, Não compareceu, Pendentes)
+  const [statusFilter, setStatusFilter] = useState<QuickStatusFilter>(null);
+
   // Cancel booking modal state
   const [cancellingBookingId, setCancellingBookingId] = useState<string | null>(null);
   const [cancelReason, setCancelReason] = useState('');
@@ -565,6 +581,20 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
 
   const todayIso = formatDateToISO(new Date());
 
+  const matchesBookingStatusFilter = (
+    b: Booking | undefined,
+    filter: QuickStatusFilter,
+    slotDateFallback?: string
+  ): boolean => {
+    if (!filter) return true;
+    if (!b) return false;
+    if (filter === 'Pendentes') {
+      const bookingDate = slotDateFallback || b.slotDate || '';
+      return !b.outcome && Boolean(bookingDate) && bookingDate < todayIso;
+    }
+    return b.outcome === filter;
+  };
+
   // All visible slots for this week (before day filter)
   // Do not show available slots from past days, only bookings, and strictly isolate by activeAgencyId
   const weekVisibleSlots = useMemo(() => {
@@ -579,11 +609,12 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
   // Effective day filter (either from Hoje/daily mode or day chip click)
   const effectiveDayFilter = isTodayMode ? targetDayDate.dateStr : selectedDayFilter;
 
+  const isFilteringAcrossAllDates = Boolean(searchTerm.trim()) || Boolean(statusFilter);
+
   // Filtered slots for calendar
-  // When searching: search across ALL booked slots (passados, presentes e futuros) of this agency
+  // When searching or filtering by status: search across ALL booked slots (passados, presentes e futuros) of this agency
   const filteredSlots = useMemo(() => {
-    const isSearching = Boolean(searchTerm.trim());
-    if (!isSearching) {
+    if (!isFilteringAcrossAllDates) {
       const dayFiltered = !effectiveDayFilter
         ? weekVisibleSlots
         : weekVisibleSlots.filter((slot) => slot.date === effectiveDayFilter);
@@ -594,10 +625,23 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
       if (slot.agencyId !== activeAgencyId) return false;
       if (slot.status !== 'booked' || !slot.bookingId) return false;
       const booking = bookings.find((b) => b.id === slot.bookingId && b.status !== 'cancelled');
-      if (booking?.agencyId && booking.agencyId !== activeAgencyId) return false;
-      return matchesBookingSearch(booking, searchTerm);
+      if (!booking) return false;
+      if (booking.agencyId && booking.agencyId !== activeAgencyId) return false;
+      if (!matchesBookingSearch(booking, searchTerm)) return false;
+      if (!matchesBookingStatusFilter(booking, statusFilter, slot.date)) return false;
+      return true;
     });
-  }, [weekVisibleSlots, effectiveDayFilter, searchTerm, slots, bookings, activeAgencyId]);
+  }, [
+    weekVisibleSlots,
+    effectiveDayFilter,
+    isFilteringAcrossAllDates,
+    searchTerm,
+    statusFilter,
+    slots,
+    bookings,
+    activeAgencyId,
+    todayIso,
+  ]);
 
   // Available slots count considering current week/day filter
   const availableThisWeekCount = useMemo(() => {
@@ -627,9 +671,9 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
     return weekDays.filter((wd) => (allWeekSlotsByDate.get(wd.dateStr) || []).length > 0);
   }, [weekDays, allWeekSlotsByDate]);
 
-  // Dynamic days when searching across all dates (past, present, future)
+  // Dynamic days when searching or filtering by status across all dates (past, present, future)
   const searchDays = useMemo(() => {
-    if (!searchTerm.trim()) return [];
+    if (!isFilteringAcrossAllDates) return [];
     const uniqueDates = Array.from(new Set(filteredSlots.map((s) => s.date))).sort();
     return uniqueDates.map((dateStr) => {
       const parts = dateStr.split('-');
@@ -646,20 +690,20 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
         short: DAYS_OF_WEEK.find((dw) => dw.id === dayOfWeek)?.short || '',
       };
     });
-  }, [filteredSlots, searchTerm]);
+  }, [filteredSlots, isFilteringAcrossAllDates]);
 
   // Days to render in the calendar tab
   const displayDays = useMemo(() => {
-    if (searchTerm.trim()) {
+    if (isFilteringAcrossAllDates) {
       return searchDays;
     }
     return activeWeekDays;
-  }, [searchTerm, searchDays, activeWeekDays]);
+  }, [isFilteringAcrossAllDates, searchDays, activeWeekDays]);
 
   // Group filtered slots by date
   const slotsByDate = useMemo(() => {
     const map = new Map<string, TimeSlot[]>();
-    const daysToMap = searchTerm.trim() ? searchDays : weekDays;
+    const daysToMap = isFilteringAcrossAllDates ? searchDays : weekDays;
     daysToMap.forEach((wd) => map.set(wd.dateStr, []));
 
     filteredSlots.forEach((slot) => {
@@ -670,11 +714,10 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
     });
 
     return map;
-  }, [filteredSlots, searchTerm, searchDays, weekDays]);
+  }, [filteredSlots, isFilteringAcrossAllDates, searchDays, weekDays]);
 
-  // Confirmed bookings list filtered by current week/day filter, OR across ALL dates (futuros, presentes e passados) when searching
+  // Confirmed bookings list filtered by current week/day filter, OR across ALL dates (futuros, presentes e passados) when searching or filtering by status
   const filteredBookings = useMemo(() => {
-    const isSearching = Boolean(searchTerm.trim());
     return bookings
       .filter((b) => {
         if (b.status !== 'confirmed') return false;
@@ -683,8 +726,8 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
         if (bAgencyId !== activeAgencyId) return false;
         if (slot?.agencyId && slot.agencyId !== activeAgencyId) return false;
 
-        if (!isSearching) {
-          const bookingDate = slot?.date || b.slotDate || '';
+        const bookingDate = slot?.date || b.slotDate || '';
+        if (!isFilteringAcrossAllDates) {
           if (effectiveDayFilter) {
             if (bookingDate !== effectiveDayFilter) return false;
           } else {
@@ -692,7 +735,9 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
           }
         }
 
-        return matchesBookingSearch(b, searchTerm);
+        if (!matchesBookingSearch(b, searchTerm)) return false;
+        if (!matchesBookingStatusFilter(b, statusFilter, bookingDate)) return false;
+        return true;
       })
       .sort((a, b) => {
         const slotA = slots.find((sl) => sl.id === a.slotId);
@@ -704,10 +749,51 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
         const timeB = slotB?.startTime || b.slotStartTime || '';
         return timeA.localeCompare(timeB);
       });
-  }, [bookings, slots, searchTerm, effectiveDayFilter, weekDateSet, activeAgencyId]);
+  }, [
+    bookings,
+    slots,
+    isFilteringAcrossAllDates,
+    searchTerm,
+    statusFilter,
+    effectiveDayFilter,
+    weekDateSet,
+    activeAgencyId,
+    todayIso,
+  ]);
 
   // Confirmed bookings count considering active filters
   const confirmedBookings = filteredBookings;
+
+  // Quick status counts across all confirmed bookings of this agency
+  const statusFilterCounts = useMemo(() => {
+    const counts = {
+      Aprovado: 0,
+      Reprovado: 0,
+      Comitê: 0,
+      Remarcar: 0,
+      'Não compareceu': 0,
+      Pendentes: 0,
+    };
+    bookings.forEach((b) => {
+      if (b.status !== 'confirmed') return;
+      const slot = slots.find((sl) => sl.id === b.slotId);
+      const bAgencyId = b.agencyId || slot?.agencyId;
+      if (bAgencyId !== activeAgencyId) return;
+      if (slot?.agencyId && slot.agencyId !== activeAgencyId) return;
+      const bookingDate = slot?.date || b.slotDate || '';
+
+      if (b.outcome === 'Aprovado') counts.Aprovado += 1;
+      else if (b.outcome === 'Reprovado') counts.Reprovado += 1;
+      else if (b.outcome === 'Comitê') counts.Comitê += 1;
+      else if (b.outcome === 'Remarcar') counts.Remarcar += 1;
+      else if (b.outcome === 'Não compareceu') counts['Não compareceu'] += 1;
+
+      if (!b.outcome && Boolean(bookingDate) && bookingDate < todayIso) {
+        counts.Pendentes += 1;
+      }
+    });
+    return counts;
+  }, [bookings, slots, activeAgencyId, todayIso]);
 
   const handleConfirmCancel = async () => {
     if (!cancellingBookingId) return;
@@ -1607,6 +1693,113 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
           )}
         </div>
 
+        {/* Status Filter Buttons: Aprovados, Reprovados, Comitê, Remarcar, Não compareceu, Pendentes */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() =>
+              setStatusFilter((prev) => (prev === 'Aprovado' ? null : 'Aprovado'))
+            }
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer border ${
+              statusFilter === 'Aprovado'
+                ? 'bg-[#00a8ff]/20 text-[#00a8ff] border-[#00a8ff] shadow-sm'
+                : 'syncz-filter-chip bg-slate-950 border-cyan-500/45 text-slate-300 hover:text-white hover:border-[#00a8ff]'
+            }`}
+          >
+            <CheckCircle2 className="w-3.5 h-3.5 text-[#00a8ff] shrink-0" />
+            <span>Aprovados ({statusFilterCounts.Aprovado})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              setStatusFilter((prev) => (prev === 'Reprovado' ? null : 'Reprovado'))
+            }
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer border ${
+              statusFilter === 'Reprovado'
+                ? 'bg-rose-500/20 text-rose-300 border-rose-400 shadow-sm'
+                : 'syncz-filter-chip bg-slate-950 border-cyan-500/45 text-slate-300 hover:text-white hover:border-rose-400'
+            }`}
+          >
+            <XCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+            <span>Reprovados ({statusFilterCounts.Reprovado})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              setStatusFilter((prev) => (prev === 'Comitê' ? null : 'Comitê'))
+            }
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer border ${
+              statusFilter === 'Comitê'
+                ? 'bg-violet-500/20 text-violet-300 border-violet-400 shadow-sm'
+                : 'syncz-filter-chip bg-slate-950 border-cyan-500/45 text-slate-300 hover:text-white hover:border-violet-400'
+            }`}
+          >
+            <Users className="w-3.5 h-3.5 text-violet-400 shrink-0" />
+            <span>Comitê ({statusFilterCounts.Comitê})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              setStatusFilter((prev) => (prev === 'Remarcar' ? null : 'Remarcar'))
+            }
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer border ${
+              statusFilter === 'Remarcar'
+                ? 'bg-amber-500/20 text-amber-300 border-amber-400 shadow-sm'
+                : 'syncz-filter-chip bg-slate-950 border-cyan-500/45 text-slate-300 hover:text-white hover:border-amber-400'
+            }`}
+          >
+            <RefreshCw className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <span>Remarcar ({statusFilterCounts.Remarcar})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              setStatusFilter((prev) =>
+                prev === 'Não compareceu' ? null : 'Não compareceu'
+              )
+            }
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer border ${
+              statusFilter === 'Não compareceu'
+                ? 'bg-orange-500/20 text-orange-300 border-orange-400 shadow-sm'
+                : 'syncz-filter-chip bg-slate-950 border-cyan-500/45 text-slate-300 hover:text-white hover:border-orange-400'
+            }`}
+          >
+            <UserX className="w-3.5 h-3.5 text-orange-400 shrink-0" />
+            <span>Não compareceu ({statusFilterCounts['Não compareceu']})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              setStatusFilter((prev) => (prev === 'Pendentes' ? null : 'Pendentes'))
+            }
+            title="Exibe agendas passadas que ainda não tiveram seleção de status"
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer border ${
+              statusFilter === 'Pendentes'
+                ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400 shadow-sm'
+                : 'syncz-filter-chip bg-slate-950 border-cyan-500/45 text-slate-300 hover:text-white hover:border-cyan-400'
+            }`}
+          >
+            <AlertCircle className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+            <span>Pendentes ({statusFilterCounts.Pendentes})</span>
+          </button>
+
+          {statusFilter && (
+            <button
+              type="button"
+              onClick={() => setStatusFilter(null)}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+              <span>Limpar filtro</span>
+            </button>
+          )}
+        </div>
+
         {/* Action Buttons: Horários em Lote & Horário Avulso - na linha acima da semana atual */}
         <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2">
           <button
@@ -1765,14 +1958,16 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
             <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-10 text-center text-slate-400 text-xs">
               {searchTerm.trim()
                 ? `Nenhum agendamento encontrado para "${searchTerm}".`
-                : isTodayMode
-                  ? 'Nenhum horário aberto para este dia.'
-                  : 'Nenhum horário aberto para esta semana.'}
+                : statusFilter
+                  ? `Nenhum agendamento encontrado com o filtro "${statusFilter === 'Aprovado' ? 'Aprovados' : statusFilter === 'Reprovado' ? 'Reprovados' : statusFilter}".`
+                  : isTodayMode
+                    ? 'Nenhum horário aberto para este dia.'
+                    : 'Nenhum horário aberto para esta semana.'}
             </div>
           ) : (
             <div className="space-y-4 w-full">
               {displayDays.map((wd) => {
-                if (!searchTerm.trim() && effectiveDayFilter && effectiveDayFilter !== wd.dateStr) {
+                if (!isFilteringAcrossAllDates && effectiveDayFilter && effectiveDayFilter !== wd.dateStr) {
                   return null;
                 }
 

@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useRealtime } from '../context/RealtimeContext.tsx';
 import { Agency, PartnerProfile, Booking, TimeSlot } from '../types/index.ts';
-import { formatAuditDateTime } from '../utils/dateUtils.ts';
+import { formatAuditDateTime, formatDateToISO } from '../utils/dateUtils.ts';
 import { parseFidelizacaoValor, formatMoneyBRL } from '../utils/currencyUtils.ts';
 import { AgencyDashboard } from './AgencyDashboard.tsx';
 import { PartnerView } from './PartnerView.tsx';
@@ -40,11 +40,13 @@ interface InterviewStats {
   total: number;
   aprovados: number;
   reprovados: number;
+  comite: number;
   remarcar: number;
   naoCompareceu: number;
   pendentes: number;
   aprovadosPct: number;
   reprovadosPct: number;
+  comitePct: number;
   remarcarPct: number;
   naoCompareceuPct: number;
   pendentesPct: number;
@@ -61,6 +63,7 @@ const computeInterviewStats = (list: Booking[]): InterviewStats => {
   const total = list.length;
   let aprovados = 0;
   let reprovados = 0;
+  let comite = 0;
   let remarcar = 0;
   let naoCompareceu = 0;
   let pendentes = 0;
@@ -83,6 +86,8 @@ const computeInterviewStats = (list: Booking[]): InterviewStats => {
       }
     } else if (b.outcome === 'Reprovado') {
       reprovados += 1;
+    } else if (b.outcome === 'Comitê') {
+      comite += 1;
     } else if (b.outcome === 'Remarcar') {
       remarcar += 1;
     } else if (b.outcome === 'Não compareceu') {
@@ -103,11 +108,13 @@ const computeInterviewStats = (list: Booking[]): InterviewStats => {
     total,
     aprovados,
     reprovados,
+    comite,
     remarcar,
     naoCompareceu,
     pendentes,
     aprovadosPct: pct(aprovados),
     reprovadosPct: pct(reprovados),
+    comitePct: pct(comite),
     remarcarPct: pct(remarcar),
     naoCompareceuPct: pct(naoCompareceu),
     pendentesPct: pct(pendentes),
@@ -196,6 +203,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const confirmedBookings = useMemo(
     () => bookings.filter((b) => b.status === 'confirmed'),
     [bookings]
+  );
+  const todayIso = useMemo(() => formatDateToISO(new Date()), []);
+  // Active slots in the ecosystem: exclude available/unbooked slots from past dates so counts match what appears in agency agendas
+  const activeSlots = useMemo(
+    () => slots.filter((s) => s.status === 'booked' || s.date >= todayIso),
+    [slots, todayIso]
   );
   const totalEmpreendimentos = useMemo(
     () =>
@@ -511,7 +524,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <CalendarDays className="w-4 h-4 text-cyan-400 shrink-0" />
                   </div>
                   <div className="text-xl sm:text-2xl font-bold text-cyan-400 mt-1 tabular-nums">
-                    {slots.length}
+                    {activeSlots.length}
                   </div>
                 </div>
                 <div className="text-[11px] text-slate-400 mt-2 flex items-center justify-between">
@@ -635,6 +648,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   <span className="text-rose-400 font-semibold">
                                     {construtoraStats.reprovados} ({construtoraStats.reprovadosPct}%)
                                   </span>{' '}
+                                  · Comitê:{' '}
+                                  <span className="text-violet-300 font-semibold">
+                                    {construtoraStats.comite} ({construtoraStats.comitePct}%)
+                                  </span>{' '}
                                   · Remarcar:{' '}
                                   <span className="text-amber-300 font-semibold">
                                     {construtoraStats.remarcar} ({construtoraStats.remarcarPct}%)
@@ -678,6 +695,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     <th className="py-2.5 px-3 text-right">Total Entrevistas</th>
                                     <th className="py-2.5 px-3 text-right text-emerald-400">Aprovado (Qtd / %)</th>
                                     <th className="py-2.5 px-3 text-right text-rose-400">Reprovado (Qtd / %)</th>
+                                    <th className="py-2.5 px-3 text-right text-violet-300">Comitê (Qtd / %)</th>
                                     <th className="py-2.5 px-3 text-right text-amber-300">Remarcar (Qtd / %)</th>
                                     <th className="py-2.5 px-3 text-right text-orange-300">Não Compareceu (Qtd / %)</th>
                                     <th className="py-2.5 px-3 text-right text-slate-300">Pendente (Qtd / %)</th>
@@ -723,6 +741,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                           </span>{' '}
                                           <span className="text-slate-400">
                                             ({row.stats.reprovadosPct}%)
+                                          </span>
+                                        </td>
+                                        <td className="py-3 px-3 text-right">
+                                          <span className="font-semibold text-violet-300">
+                                            {row.stats.comite}
+                                          </span>{' '}
+                                          <span className="text-slate-400">
+                                            ({row.stats.comitePct}%)
                                           </span>
                                         </td>
                                         <td className="py-3 px-3 text-right">
@@ -859,7 +885,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           (a.name || '').localeCompare(b.name || '', 'pt-BR', { sensitivity: 'base' })
                         )
                         .map((agency) => {
-                          const agencySlots = slots.filter((s) => s.agencyId === agency.id);
+                          const agencySlots = activeSlots.filter((s) => s.agencyId === agency.id);
                           const bookedSlots = agencySlots.filter((s) => s.status === 'booked').length;
                           const occupancyPct =
                             agencySlots.length > 0
@@ -1166,10 +1192,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
 
                 {(() => {
-                  const totalSlotsCount = slots.length;
-                  const availableCount = slots.filter((s) => s.status === 'available').length;
-                  const bookedCount = slots.filter((s) => s.status === 'booked').length;
-                  const blockedCount = slots.filter((s) => s.status === 'locked').length;
+                  const totalSlotsCount = activeSlots.length;
+                  const availableCount = activeSlots.filter((s) => s.status === 'available').length;
+                  const bookedCount = activeSlots.filter((s) => s.status === 'booked').length;
+                  const blockedCount = activeSlots.filter((s) => s.status === 'locked').length;
                   const pctSlot = (n: number) =>
                     totalSlotsCount > 0 ? Math.round((n / totalSlotsCount) * 100) : 0;
 
@@ -1223,7 +1249,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 })
                               )
                               .map((agency) => {
-                                const aSlots = slots.filter((s) => s.agencyId === agency.id);
+                                const aSlots = activeSlots.filter((s) => s.agencyId === agency.id);
                                 const aTotal = aSlots.length;
                                 const aAvail = aSlots.filter((s) => s.status === 'available').length;
                                 const aBooked = aSlots.filter((s) => s.status === 'booked').length;
@@ -1300,6 +1326,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <div className="text-[11px] text-slate-400 mt-0.5">
                       Índice avaliados: {globalConfirmedStats.taxaReprovacaoAvaliados}%
                     </div>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800">
+                    <div className="text-xs text-violet-300">Comitê</div>
+                    <div className="text-xl font-bold text-violet-300 mt-1">
+                      {globalConfirmedStats.comite} ({globalConfirmedStats.comitePct}%)
+                    </div>
+                    <div className="text-[11px] text-slate-500 mt-0.5">Sobre o total</div>
                   </div>
                   <div className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800">
                     <div className="text-xs text-amber-300">Remarcar</div>

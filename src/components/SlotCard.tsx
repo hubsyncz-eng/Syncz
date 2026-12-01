@@ -17,6 +17,7 @@ import {
   Menu,
   CheckCircle2,
   XCircle,
+  Users,
   RefreshCw,
   UserX,
   Check,
@@ -58,6 +59,16 @@ const OUTCOME_OPTIONS: {
     cardClass:
       'syncz-slot-outcome-reprovado bg-rose-950/30 border-rose-400/45 shadow-sm hover:border-rose-400 cursor-pointer',
     itemActiveClass: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
+  },
+  {
+    value: 'Comitê',
+    label: 'Comitê',
+    icon: Users,
+    iconBtnClass:
+      'syncz-outcome-icon-comite bg-violet-500/20 text-violet-300 border-violet-500/45 hover:bg-violet-500/30',
+    cardClass:
+      'syncz-slot-outcome-comite bg-violet-950/30 border-violet-400/45 shadow-sm hover:border-violet-400 cursor-pointer',
+    itemActiveClass: 'bg-violet-500/20 text-violet-300 border-violet-500/40',
   },
   {
     value: 'Remarcar',
@@ -370,11 +381,13 @@ export const SlotCard: React.FC<SlotCardProps> = ({
                     ? 'text-rose-400'
                     : booking.outcome === 'Aprovado'
                       ? 'text-[#00a8ff]'
-                      : booking.outcome === 'Remarcar'
-                        ? 'text-amber-400'
-                        : booking.outcome === 'Não compareceu'
-                          ? 'text-orange-400'
-                          : 'text-slate-400'
+                      : booking.outcome === 'Comitê'
+                        ? 'text-violet-400'
+                        : booking.outcome === 'Remarcar'
+                          ? 'text-amber-400'
+                          : booking.outcome === 'Não compareceu'
+                            ? 'text-orange-400'
+                            : 'text-slate-400'
                 }`}
               />
               <span className="syncz-booking-meta-text syncz-booking-time-text text-base font-extrabold text-white shrink-0">
@@ -387,11 +400,13 @@ export const SlotCard: React.FC<SlotCardProps> = ({
                   ? 'text-rose-400'
                   : booking.outcome === 'Aprovado'
                     ? 'text-[#00a8ff]'
-                    : booking.outcome === 'Remarcar'
-                      ? 'text-amber-400'
-                      : booking.outcome === 'Não compareceu'
-                        ? 'text-orange-400'
-                        : 'text-slate-400'
+                    : booking.outcome === 'Comitê'
+                      ? 'text-violet-400'
+                      : booking.outcome === 'Remarcar'
+                        ? 'text-amber-400'
+                        : booking.outcome === 'Não compareceu'
+                          ? 'text-orange-400'
+                          : 'text-slate-400'
               }`}
             >
               - {formatPortugueseDate(slot.date)}
@@ -668,7 +683,11 @@ export const SlotCard: React.FC<SlotCardProps> = ({
                       : 'syncz-available-icon-btn p-[7px] rounded-xl bg-slate-800/80 text-slate-400 border border-slate-700 hover:bg-slate-700 hover:text-slate-200 transition-all flex items-center justify-center shrink-0 cursor-pointer'
                   }
                 >
-                  <Menu className="w-[18px] h-[18px] shrink-0" />
+                  {currentOutcomeConfig && OutcomeBadgeIcon ? (
+                    <OutcomeBadgeIcon className="w-[18px] h-[18px] shrink-0" />
+                  ) : (
+                    <Menu className="w-[18px] h-[18px] shrink-0" />
+                  )}
                 </button>
 
                 {isOutcomeMenuOpen && (
@@ -821,11 +840,13 @@ export const SlotCard: React.FC<SlotCardProps> = ({
                                   ? 'text-rose-400'
                                   : item.outcome === 'Aprovado'
                                     ? 'text-[#00a8ff]'
-                                    : item.outcome === 'Remarcar'
-                                      ? 'text-amber-400'
-                                      : item.outcome === 'Não compareceu'
-                                        ? 'text-orange-400'
-                                        : 'text-slate-400'
+                                    : item.outcome === 'Comitê'
+                                      ? 'text-violet-400'
+                                      : item.outcome === 'Remarcar'
+                                        ? 'text-amber-400'
+                                        : item.outcome === 'Não compareceu'
+                                          ? 'text-orange-400'
+                                          : 'text-slate-400'
                               }`}
                             />
                             <span className="syncz-booking-meta-text syncz-booking-time-text text-base font-extrabold text-white shrink-0">
@@ -838,11 +859,13 @@ export const SlotCard: React.FC<SlotCardProps> = ({
                                 ? 'text-rose-400'
                                 : item.outcome === 'Aprovado'
                                   ? 'text-[#00a8ff]'
-                                  : item.outcome === 'Remarcar'
-                                    ? 'text-amber-400'
-                                    : item.outcome === 'Não compareceu'
-                                      ? 'text-orange-400'
-                                      : 'text-slate-400'
+                                  : item.outcome === 'Comitê'
+                                    ? 'text-violet-400'
+                                    : item.outcome === 'Remarcar'
+                                      ? 'text-amber-400'
+                                      : item.outcome === 'Não compareceu'
+                                        ? 'text-orange-400'
+                                        : 'text-slate-400'
                             }`}
                           >
                             - {formatPortugueseDate(item.slotDate)}
@@ -985,12 +1008,19 @@ export const SlotCard: React.FC<SlotCardProps> = ({
                           )}
 
                           {/* Ícone de Status / Parecer */}
-                          {itemOutcomeConfig && ItemOutcomeIcon && (
+                          {itemOutcomeConfig && ItemOutcomeIcon ? (
                             <span
                               className={`p-[7px] rounded-xl border flex items-center justify-center shrink-0 shadow-sm ${itemOutcomeConfig.iconBtnClass}`}
                               title={`Status: ${itemOutcomeConfig.label}`}
                             >
                               <ItemOutcomeIcon className="w-[18px] h-[18px] shrink-0" />
+                            </span>
+                          ) : (
+                            <span
+                              className="syncz-available-icon-btn p-[7px] rounded-xl bg-slate-800/80 text-slate-400 border border-slate-700 flex items-center justify-center shrink-0"
+                              title="Aguardando parecer"
+                            >
+                              <Menu className="w-[18px] h-[18px] shrink-0" />
                             </span>
                           )}
                         </div>

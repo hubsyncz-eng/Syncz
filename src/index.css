@@ -826,6 +826,11 @@ html.light-mode header .syncz-agency-menu button:hover {
   border-color: rgba(251, 113, 133, 0.45) !important;
 }
 
+.syncz-slot-card.syncz-slot-outcome-comite {
+  background-color: rgba(46, 16, 101, 0.28) !important;
+  border-color: rgba(167, 139, 250, 0.45) !important;
+}
+
 .syncz-slot-card.syncz-slot-outcome-remarcar {
   background-color: rgba(69, 26, 3, 0.25) !important;
   border-color: rgba(251, 191, 36, 0.45) !important;
@@ -862,6 +867,20 @@ html.light-mode .syncz-slot-card.syncz-slot-outcome-reprovado:hover {
   background-color: #ffe8eb !important;
   border-color: #fb7185 !important;
   box-shadow: 0 4px 14px rgba(225, 29, 72, 0.12) !important;
+}
+
+html.light-mode .syncz-slot-card.syncz-slot-outcome-comite {
+  background: #f5f3ff !important;
+  background-color: #f5f3ff !important;
+  border-color: #c4b5fd !important;
+  box-shadow: 0 3px 10px rgba(124, 58, 237, 0.06) !important;
+}
+
+html.light-mode .syncz-slot-card.syncz-slot-outcome-comite:hover {
+  background: #ede9fe !important;
+  background-color: #ede9fe !important;
+  border-color: #a78bfa !important;
+  box-shadow: 0 4px 14px rgba(124, 58, 237, 0.12) !important;
 }
 
 html.light-mode .syncz-slot-card.syncz-slot-outcome-remarcar {
@@ -939,6 +958,27 @@ html.light-mode .syncz-slot-outcome-reprovado .syncz-booking-date-text,
 html.light-mode .syncz-slot-outcome-reprovado .syncz-booking-day-text,
 html.light-mode .syncz-slot-outcome-reprovado .syncz-booking-date-subtext {
   color: #e11d48 !important;
+}
+
+html.light-mode .syncz-outcome-icon-comite,
+html.light-mode .syncz-outcome-icon-comite * {
+  background-color: #ede9fe !important;
+  border-color: #a78bfa !important;
+  color: #6d28d9 !important;
+}
+
+.syncz-slot-outcome-comite .syncz-booking-meta-icon,
+.syncz-slot-outcome-comite .syncz-booking-date-text,
+.syncz-slot-outcome-comite .syncz-booking-day-text,
+.syncz-slot-outcome-comite .syncz-booking-date-subtext {
+  color: #c4b5fd !important;
+}
+
+html.light-mode .syncz-slot-outcome-comite .syncz-booking-meta-icon,
+html.light-mode .syncz-slot-outcome-comite .syncz-booking-date-text,
+html.light-mode .syncz-slot-outcome-comite .syncz-booking-day-text,
+html.light-mode .syncz-slot-outcome-comite .syncz-booking-date-subtext {
+  color: #7c3aed !important;
 }
 
 html.light-mode .syncz-outcome-icon-remarcar,

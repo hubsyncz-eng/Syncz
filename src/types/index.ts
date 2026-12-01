@@ -67,7 +67,7 @@ export interface TimeSlot {
 }
 
 export type PropertyType = 'Imóvel Individual' | 'Empreendimento';
-export type BookingOutcome = 'Aprovado' | 'Reprovado' | 'Remarcar' | 'Não compareceu';
+export type BookingOutcome = 'Aprovado' | 'Reprovado' | 'Comitê' | 'Remarcar' | 'Não compareceu';
 export type BookingSegmento = 'Varejo' | 'Carteira';
 export type FidelizacaoResponsavel = 'Cliente' | 'Parceiro' | 'Construtora';
 

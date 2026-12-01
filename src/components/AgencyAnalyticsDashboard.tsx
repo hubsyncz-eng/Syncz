@@ -75,10 +75,13 @@ export const AgencyAnalyticsDashboard: React.FC<AgencyAnalyticsDashboardProps> =
       .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'pt-BR'));
   }, [partners]);
 
-  // Capacity calculation based on agency slots
+  // Capacity calculation based on active agency slots (excluding expired unbooked slots from past days)
   const agencySlots = useMemo(() => {
     if (!activeAgency) return [];
-    return slots.filter((s) => s.agencyId === activeAgency.id);
+    const todayIso = formatDateToISO(new Date());
+    return slots.filter(
+      (s) => s.agencyId === activeAgency.id && (s.status === 'booked' || s.date >= todayIso)
+    );
   }, [slots, activeAgency]);
 
   const totalSlotsCount = agencySlots.length;
@@ -175,6 +178,7 @@ export const AgencyAnalyticsDashboard: React.FC<AgencyAnalyticsDashboardProps> =
   const totalEntrevistas = agencyBookings.length;
   const totalAprovados = agencyBookings.filter((b) => b.outcome === 'Aprovado').length;
   const totalNegados = agencyBookings.filter((b) => b.outcome === 'Reprovado').length;
+  const totalComite = agencyBookings.filter((b) => b.outcome === 'Comitê').length;
   const totalRemarcar = agencyBookings.filter((b) => b.outcome === 'Remarcar').length;
   const totalNaoCompareceu = agencyBookings.filter((b) => b.outcome === 'Não compareceu').length;
   const totalPendentes = agencyBookings.filter((b) => !b.outcome).length;
@@ -525,6 +529,7 @@ export const AgencyAnalyticsDashboard: React.FC<AgencyAnalyticsDashboardProps> =
                 <option value="all">Todos os Pareceres</option>
                 <option value="Aprovado">Aprovado</option>
                 <option value="Reprovado">Reprovado</option>
+                <option value="Comitê">Comitê</option>
                 <option value="Remarcar">Remarcar</option>
                 <option value="Não compareceu">Não compareceu</option>
                 <option value="Pendente">Aguardando Avaliação</option>
@@ -639,6 +644,11 @@ export const AgencyAnalyticsDashboard: React.FC<AgencyAnalyticsDashboardProps> =
                   title={`Reprovados: ${totalNegados}`}
                 />
                 <div
+                  style={{ width: `${(totalComite / totalEntrevistas) * 100}%` }}
+                  className="bg-violet-500 h-full transition-all"
+                  title={`Comitê: ${totalComite}`}
+                />
+                <div
                   style={{ width: `${(totalRemarcar / totalEntrevistas) * 100}%` }}
                   className="bg-amber-500 h-full transition-all"
                   title={`Remarcar: ${totalRemarcar}`}
@@ -659,8 +669,8 @@ export const AgencyAnalyticsDashboard: React.FC<AgencyAnalyticsDashboardProps> =
             )}
           </div>
 
-          {/* 5 Chips Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+          {/* 6 Chips Grid */}
+          <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
             <div className="p-2.5 rounded-xl bg-slate-950/70 border border-[#00a8ff]/30 text-center">
               <span className="block text-[11px] text-slate-400 font-medium">Aprovados</span>
               <strong className="text-base text-[#00a8ff] font-extrabold">{totalAprovados}</strong>
@@ -669,6 +679,11 @@ export const AgencyAnalyticsDashboard: React.FC<AgencyAnalyticsDashboardProps> =
             <div className="p-2.5 rounded-xl bg-slate-950/70 border border-rose-500/30 text-center">
               <span className="block text-[11px] text-slate-400 font-medium">Reprovados</span>
               <strong className="text-base text-rose-400 font-extrabold">{totalNegados}</strong>
+            </div>
+
+            <div className="p-2.5 rounded-xl bg-slate-950/70 border border-violet-500/30 text-center">
+              <span className="block text-[11px] text-slate-400 font-medium">Comitê</span>
+              <strong className="text-base text-violet-400 font-extrabold">{totalComite}</strong>
             </div>
 
             <div className="p-2.5 rounded-xl bg-slate-950/70 border border-amber-500/30 text-center">
@@ -681,7 +696,7 @@ export const AgencyAnalyticsDashboard: React.FC<AgencyAnalyticsDashboardProps> =
               <strong className="text-base text-orange-400 font-extrabold">{totalNaoCompareceu}</strong>
             </div>
 
-            <div className="p-2.5 rounded-xl bg-slate-950/70 border border-slate-700 text-center col-span-2 sm:col-span-1">
+            <div className="p-2.5 rounded-xl bg-slate-950/70 border border-slate-700 text-center">
               <span className="block text-[11px] text-slate-400 font-medium">Aguardando</span>
               <strong className="text-base text-slate-300 font-extrabold">{totalPendentes}</strong>
             </div>
