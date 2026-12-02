@@ -380,7 +380,21 @@ app.post('/api/auth/login', (req, res) => {
 
 // Admin registers a new Agency
 app.post('/api/agencies', (req, res) => {
-  const { name, legalName, cnpj, address, email, phone, city, state, managerName, description, password } = req.body;
+  const {
+    name,
+    legalName,
+    cnpj,
+    address,
+    email,
+    phone,
+    city,
+    state,
+    managerName,
+    description,
+    password,
+    partnerBookingRule,
+    partnerBookingCutoffTime,
+  } = req.body;
 
   if (!name || !email) {
     return res.status(400).json({ error: 'Preencha os campos obrigatórios da agência.' });
@@ -401,6 +415,8 @@ app.post('/api/agencies', (req, res) => {
     badgeColor: 'bg-blue-600',
     status: 'active',
     password: password || 'agencia123',
+    partnerBookingRule: partnerBookingRule === 'same_day' ? 'same_day' : 'previous_day',
+    partnerBookingCutoffTime: partnerBookingCutoffTime || '18:00',
     createdAt: new Date().toISOString(),
   };
 
@@ -418,30 +434,57 @@ app.post('/api/agencies', (req, res) => {
 // Admin updates an existing Agency
 app.put('/api/agencies/:id', (req, res) => {
   const { id } = req.params;
-  const { name, legalName, cnpj, address, email, phone, city, state, managerName, description, password } = req.body;
+  const {
+    name,
+    legalName,
+    cnpj,
+    address,
+    email,
+    phone,
+    city,
+    state,
+    managerName,
+    description,
+    password,
+    partnerBookingRule,
+    partnerBookingCutoffTime,
+  } = req.body;
 
   const idx = agencies.findIndex((a) => a.id === id);
   if (idx === -1) {
     return res.status(404).json({ error: 'Agência não encontrada.' });
   }
 
-  if (!name || !email) {
+  const nextName = name !== undefined ? String(name).trim() : agencies[idx].name;
+  const nextEmail = email !== undefined ? String(email).trim() : agencies[idx].email;
+
+  if (!nextName || !nextEmail) {
     return res.status(400).json({ error: 'Preencha os campos obrigatórios da agência.' });
   }
 
   const updatedAgency: Agency = {
     ...agencies[idx],
-    name: name.trim(),
+    name: nextName,
     legalName: legalName !== undefined ? legalName.trim() : agencies[idx].legalName,
     cnpj: cnpj !== undefined ? cnpj.trim() : agencies[idx].cnpj,
     address: address !== undefined ? address.trim() : agencies[idx].address,
-    email: email.trim(),
+    email: nextEmail,
     phone: phone !== undefined ? phone.trim() : agencies[idx].phone,
     city: city || agencies[idx].city,
     state: state || agencies[idx].state,
     managerName: managerName || agencies[idx].managerName,
     description: description !== undefined ? description : agencies[idx].description,
     password: password || agencies[idx].password || 'agencia123',
+    partnerBookingRule:
+      partnerBookingRule !== undefined
+        ? partnerBookingRule === 'same_day'
+          ? 'same_day'
+          : 'previous_day'
+        : agencies[idx].partnerBookingRule,
+    partnerBookingCutoffTime:
+      partnerBookingCutoffTime !== undefined
+        ? String(partnerBookingCutoffTime).trim()
+        : agencies[idx].partnerBookingCutoffTime,
   };
 
   agencies[idx] = updatedAgency;

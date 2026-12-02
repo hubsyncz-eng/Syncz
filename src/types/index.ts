@@ -2,6 +2,7 @@ export type SlotModality = 'online' | 'presencial' | 'hibrido';
 export type SlotStatus = 'available' | 'locked' | 'booked';
 export type BookingStatus = 'confirmed' | 'in_progress' | 'completed' | 'cancelled';
 export type UserRole = 'admin' | 'agency' | 'partner' | 'construtora';
+export type PartnerBookingRule = 'same_day' | 'previous_day';
 
 export interface Agency {
   id: string;
@@ -19,6 +20,8 @@ export interface Agency {
   status: 'active' | 'suspended';
   username?: string;
   password?: string;
+  partnerBookingRule?: PartnerBookingRule;
+  partnerBookingCutoffTime?: string; // HH:mm
   createdAt: string;
 }
 

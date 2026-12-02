@@ -27,7 +27,7 @@ import {
   DEFAULT_AGENCY_INFO,
   formatSeedDate,
 } from '../utils/seedData.ts';
-import { formatDateToISO } from '../utils/dateUtils.ts';
+import { formatDateToISO, canPartnerBookSlot } from '../utils/dateUtils.ts';
 
 interface ToastAlert {
   id: string;
@@ -59,9 +59,9 @@ interface RealtimeContextValue {
   setAdminPerspective: (
     perspective: 'admin_master' | 'agency_view' | 'partner_view' | 'construtora_view'
   ) => void;
-  agencyActiveView: 'schedule' | 'dashboard' | 'partners' | 'construtoras' | 'users';
+  agencyActiveView: 'schedule' | 'dashboard' | 'partners' | 'construtoras' | 'users' | 'settings';
   setAgencyActiveView: (
-    view: 'schedule' | 'dashboard' | 'partners' | 'construtoras' | 'users'
+    view: 'schedule' | 'dashboard' | 'partners' | 'construtoras' | 'users' | 'settings'
   ) => void;
   partnerActiveView: 'schedule' | 'dashboard';
   setPartnerActiveView: (view: 'schedule' | 'dashboard') => void;
@@ -380,9 +380,9 @@ export const RealtimeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     'admin_master' | 'agency_view' | 'partner_view' | 'construtora_view'
   >('admin_master');
 
-  // Active sub-view inside Agency perspective ('schedule' | 'dashboard' | 'partners' | 'construtoras' | 'users')
+  // Active sub-view inside Agency perspective ('schedule' | 'dashboard' | 'partners' | 'construtoras' | 'users' | 'settings')
   const [agencyActiveView, setAgencyActiveView] = useState<
-    'schedule' | 'dashboard' | 'partners' | 'construtoras' | 'users'
+    'schedule' | 'dashboard' | 'partners' | 'construtoras' | 'users' | 'settings'
   >('schedule');
 
   // Active sub-view inside Construtora perspective ('schedule' | 'dashboard' | 'partners' | 'empreendimentos')
@@ -1051,25 +1051,45 @@ export const RealtimeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     let updatedAgency: Agency;
 
     if (apiRes.isApiAvailable && apiRes.ok && apiRes.data) {
-      updatedAgency = apiRes.data;
+      updatedAgency = {
+        ...apiRes.data,
+        partnerBookingRule:
+          data.partnerBookingRule !== undefined
+            ? data.partnerBookingRule
+            : apiRes.data.partnerBookingRule ?? existing?.partnerBookingRule ?? 'previous_day',
+        partnerBookingCutoffTime:
+          data.partnerBookingCutoffTime !== undefined
+            ? data.partnerBookingCutoffTime.trim()
+            : apiRes.data.partnerBookingCutoffTime ?? existing?.partnerBookingCutoffTime ?? '18:00',
+      };
     } else {
       if (!existing) throw new Error('Agência não encontrada.');
-      if (!data.name || !data.email) {
+      const nextName = data.name !== undefined ? data.name.trim() : existing.name;
+      const nextEmail = data.email !== undefined ? data.email.trim() : existing.email;
+      if (!nextName || !nextEmail) {
         throw new Error('Preencha os campos obrigatórios da agência.');
       }
       updatedAgency = {
         ...existing,
-        name: data.name.trim(),
+        name: nextName,
         legalName: data.legalName !== undefined ? data.legalName.trim() : existing.legalName,
         cnpj: data.cnpj !== undefined ? data.cnpj.trim() : existing.cnpj,
         address: data.address !== undefined ? data.address.trim() : existing.address,
-        email: data.email.trim(),
+        email: nextEmail,
         phone: data.phone !== undefined ? data.phone.trim() : existing.phone,
         city: data.city || existing.city,
         state: data.state || existing.state,
         managerName: data.managerName || existing.managerName,
         description: data.description !== undefined ? data.description : existing.description,
         password: data.password || existing.password || 'agencia123',
+        partnerBookingRule:
+          data.partnerBookingRule !== undefined
+            ? data.partnerBookingRule
+            : existing.partnerBookingRule || 'previous_day',
+        partnerBookingCutoffTime:
+          data.partnerBookingCutoffTime !== undefined
+            ? data.partnerBookingCutoffTime.trim()
+            : existing.partnerBookingCutoffTime || '18:00',
       };
     }
 
@@ -1753,10 +1773,14 @@ export const RealtimeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     if (isPartnerActor && existing) {
       const slotForBooking = slots.find((s) => s.id === existing.slotId);
       const bDate = slotForBooking?.date || existing.slotDate || '';
-      const todayIso = formatDateToISO(new Date());
-      if (bDate && bDate <= todayIso) {
+      const bTime = slotForBooking?.startTime || existing.slotStartTime || '';
+      const bookingAgency = agencies.find(
+        (a) => a.id === (slotForBooking?.agencyId || existing.agencyId)
+      );
+      const check = canPartnerBookSlot({ date: bDate, startTime: bTime }, bookingAgency);
+      if (bDate && !check.allowed) {
         throw new Error(
-          'Agendamentos passados e do dia não podem ser editados por parceiros.'
+          check.reason || 'Este agendamento não pode mais ser editado por parceiros.'
         );
       }
     }
@@ -1974,10 +1998,14 @@ export const RealtimeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       if (isPartnerActor && existingBooking) {
         const slotForBooking = slots.find((s) => s.id === existingBooking.slotId);
         const bDate = slotForBooking?.date || existingBooking.slotDate || '';
-        const todayIso = formatDateToISO(new Date());
-        if (bDate && bDate <= todayIso) {
+        const bTime = slotForBooking?.startTime || existingBooking.slotStartTime || '';
+        const bookingAgency = agencies.find(
+          (a) => a.id === (slotForBooking?.agencyId || existingBooking.agencyId)
+        );
+        const check = canPartnerBookSlot({ date: bDate, startTime: bTime }, bookingAgency);
+        if (bDate && !check.allowed) {
           throw new Error(
-            'Agendamentos passados e do dia não podem ser excluídos por parceiros.'
+            check.reason || 'Este agendamento não pode mais ser excluído por parceiros.'
           );
         }
       }

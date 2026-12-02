@@ -6,6 +6,7 @@ import {
   PartnerProfile,
   Consultant,
   ConstrutoraEmpreendimento,
+  PartnerBookingRule,
 } from '../types/index.ts';
 import {
   DAYS_OF_WEEK,
@@ -13,6 +14,8 @@ import {
   addDays,
   formatDateToISO,
   formatNumericDate,
+  formatPortugueseDate,
+  getNextBusinessDayISO,
 } from '../utils/dateUtils.ts';
 import {
   BRAZILIAN_STATES,
@@ -48,6 +51,8 @@ import {
   UserX,
   AlertCircle,
   Filter,
+  Settings,
+  Clock,
 } from 'lucide-react';
 
 type QuickStatusFilter =
@@ -89,6 +94,7 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
     togglePartnerAgencyAccess,
     togglePartnerConstrutoraAccess,
     updatePartner,
+    updateAgency,
   } = useRealtime();
 
   const activeAgencyId = useMemo(() => {
@@ -101,6 +107,36 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
   const activeAgency = useMemo(() => {
     return agencies.find((a) => a.id === activeAgencyId) || currentAgency;
   }, [agencies, activeAgencyId, currentAgency]);
+
+  // Booking rule settings for the active agency
+  const [bookingRuleMode, setBookingRuleMode] = useState<PartnerBookingRule>(
+    activeAgency?.partnerBookingRule || 'previous_day'
+  );
+  const [bookingCutoffTime, setBookingCutoffTime] = useState<string>(
+    activeAgency?.partnerBookingCutoffTime || '18:00'
+  );
+  const [savingSettings, setSavingSettings] = useState(false);
+
+  useEffect(() => {
+    setBookingRuleMode(activeAgency?.partnerBookingRule || 'previous_day');
+    setBookingCutoffTime(activeAgency?.partnerBookingCutoffTime || '18:00');
+  }, [activeAgency?.id, activeAgency?.partnerBookingRule, activeAgency?.partnerBookingCutoffTime]);
+
+  const handleSaveBookingSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeAgency) return;
+    setSavingSettings(true);
+    try {
+      await updateAgency(activeAgency.id, {
+        name: activeAgency.name,
+        email: activeAgency.email,
+        partnerBookingRule: bookingRuleMode,
+        partnerBookingCutoffTime: bookingCutoffTime || '18:00',
+      });
+    } finally {
+      setSavingSettings(false);
+    }
+  };
 
   const sortedPartners = useMemo(() => {
     return [...partners]
@@ -1642,6 +1678,209 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
               </div>
             </div>
           )}
+        </div>
+      ) : agencyActiveView === 'settings' ? (
+        <div className="space-y-6">
+          <div className="flex flex-col gap-3.5 pt-1">
+            <div>
+              <div className="flex items-center gap-2.5">
+                <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+                  Configurações
+                </h2>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-cyan-500/15 border border-cyan-500/35 text-cyan-300 text-xs font-bold">
+                  <Building2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>{agencyDisplayName}</span>
+                </span>
+              </div>
+              <p className="text-sm text-slate-400 mt-1.5 w-full leading-relaxed">
+                Defina como os parceiros negociais podem incluir agendamentos nesta agência. Esta configuração é aplicada individualmente para a <strong className="text-slate-200">{agencyDisplayName}</strong>.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setAgencyActiveView('schedule')}
+                className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold text-xs sm:text-sm transition-all cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                Voltar para Agenda
+              </button>
+            </div>
+          </div>
+
+          <form
+            onSubmit={handleSaveBookingSettings}
+            className="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 sm:p-7 space-y-6 shadow-xl max-w-3xl"
+          >
+            <div className="flex items-start gap-3.5 pb-4 border-b border-slate-800">
+              <div className="w-11 h-11 rounded-2xl bg-cyan-500/20 border border-cyan-500/35 text-cyan-400 flex items-center justify-center shrink-0">
+                <Settings className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-lg sm:text-xl font-bold text-white tracking-tight">
+                  Configuração de Agendamentos
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
+                  Regra individual de antecedência e horário limite para inclusão de agendamentos pelos parceiros desta agência.
+                </p>
+              </div>
+            </div>
+
+            {/* 1. Como os parceiros podem incluir agendamentos: No mesmo dia ou Dia anterior */}
+            <div className="space-y-3">
+              <label className="block text-xs sm:text-sm font-bold text-white">
+                1. Quando os parceiros podem incluir agendamentos?
+              </label>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setBookingRuleMode('same_day')}
+                  className={`text-left p-4 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between gap-2 ${
+                    bookingRuleMode === 'same_day'
+                      ? 'bg-cyan-500/15 border-cyan-400 text-white shadow-md shadow-cyan-500/15'
+                      : 'bg-slate-950/80 border-slate-800 text-slate-300 hover:border-slate-700 hover:text-white'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-sm sm:text-base text-white">
+                      No mesmo dia
+                    </span>
+                    <span
+                      className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${
+                        bookingRuleMode === 'same_day'
+                          ? 'border-cyan-400 bg-cyan-500 text-slate-950'
+                          : 'border-slate-600 bg-slate-900'
+                      }`}
+                    >
+                      {bookingRuleMode === 'same_day' && (
+                        <CheckCircle2 className="w-3.5 h-3.5 stroke-[2.5]" />
+                      )}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    Os parceiros podem incluir agendamentos para horários disponíveis no próprio dia (desde que o horário ainda não tenha iniciado) e para os próximos dias.
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setBookingRuleMode('previous_day')}
+                  className={`text-left p-4 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between gap-2 ${
+                    bookingRuleMode === 'previous_day'
+                      ? 'bg-cyan-500/15 border-cyan-400 text-white shadow-md shadow-cyan-500/15'
+                      : 'bg-slate-950/80 border-slate-800 text-slate-300 hover:border-slate-700 hover:text-white'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-sm sm:text-base text-white">
+                      Dia anterior
+                    </span>
+                    <span
+                      className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${
+                        bookingRuleMode === 'previous_day'
+                          ? 'border-cyan-400 bg-cyan-500 text-slate-950'
+                          : 'border-slate-600 bg-slate-900'
+                      }`}
+                    >
+                      {bookingRuleMode === 'previous_day' && (
+                        <CheckCircle2 className="w-3.5 h-3.5 stroke-[2.5]" />
+                      )}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    Os parceiros não podem agendar para o mesmo dia e só conseguem incluir para o próximo dia útil até o horário limite configurado abaixo.
+                  </p>
+                </button>
+              </div>
+            </div>
+
+            {/* 2. Até que horário do dia consegue incluir para o próximo dia útil */}
+            <div className="space-y-3 pt-2 border-t border-slate-800/80">
+              <label
+                htmlFor="agency-cutoff-time"
+                className="block text-xs sm:text-sm font-bold text-white"
+              >
+                2. Até que horário do dia o parceiro consegue incluir para o próximo dia útil?
+              </label>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                {bookingRuleMode === 'previous_day'
+                  ? `Após este horário, os agendamentos para o próximo dia útil (${formatPortugueseDate(getNextBusinessDayISO())}) são bloqueados para inclusão pelos parceiros, ficando liberados apenas os dias subsequentes.`
+                  : 'Este horário limite fica salvo na agência e entra em vigor automaticamente sempre que a opção "Dia anterior" estiver selecionada.'}
+              </p>
+
+              <div className="relative w-full sm:w-56">
+                <Clock className="w-4 h-4 text-cyan-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <select
+                  id="agency-cutoff-time"
+                  value={
+                    /^\d{2}:00$/.test(bookingCutoffTime)
+                      ? bookingCutoffTime
+                      : `${(bookingCutoffTime || '18:00').slice(0, 2).padStart(2, '0')}:00`
+                  }
+                  onChange={(e) => setBookingCutoffTime(e.target.value)}
+                  className="syncz-agency-select w-full pl-10 pr-8 py-2.5 rounded-xl bg-slate-950 border border-cyan-500/45 text-sm font-bold text-white focus:outline-none focus:border-cyan-400 transition-colors cursor-pointer"
+                >
+                  {Array.from({ length: 24 }, (_, h) => {
+                    const hourStr = `${String(h).padStart(2, '0')}:00`;
+                    return (
+                      <option key={hourStr} value={hourStr}>
+                        Até às {hourStr}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+            </div>
+
+            {/* Resumo da Regra Individual da Agência */}
+            <div className="p-4 rounded-2xl bg-slate-950/90 border border-cyan-500/30 space-y-1.5">
+              <div className="flex items-center gap-2 text-xs font-bold text-cyan-300">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>Resumo da regra para {agencyDisplayName}:</span>
+              </div>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                {bookingRuleMode === 'same_day' ? (
+                  <>
+                    Parceiros vinculados à <strong className="text-white">{agencyDisplayName}</strong> podem incluir agendamentos <strong className="text-cyan-300">no mesmo dia</strong> (para horários ainda não iniciados) e em qualquer data futura disponível.
+                  </>
+                ) : (
+                  <>
+                    Parceiros vinculados à <strong className="text-white">{agencyDisplayName}</strong> só podem incluir agendamentos a partir do <strong className="text-cyan-300">dia anterior</strong>, sendo permitido agendar para o próximo dia útil (<strong className="text-white">{formatPortugueseDate(getNextBusinessDayISO())}</strong>) somente até as <strong className="text-cyan-300">{bookingCutoffTime || '18:00'}</strong> de hoje.
+                  </>
+                )}
+              </p>
+            </div>
+
+            <div className="pt-3 border-t border-slate-800 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setAgencyActiveView('schedule')}
+                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs sm:text-sm font-semibold cursor-pointer"
+              >
+                Voltar
+              </button>
+
+              <button
+                type="submit"
+                disabled={savingSettings}
+                className="flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 via-blue-500 to-indigo-500 hover:from-cyan-400 hover:via-blue-400 hover:to-indigo-400 text-white font-semibold text-xs sm:text-sm shadow-lg shadow-cyan-500/25 transition-all cursor-pointer disabled:opacity-50"
+              >
+                {savingSettings ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Salvando...</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Salvar Configuração</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
         </div>
       ) : (
         <>

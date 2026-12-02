@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
 import { TimeSlot, Booking, PropertyType, FidelizacaoResponsavel } from '../types/index.ts';
 import { useRealtime } from '../context/RealtimeContext.tsx';
-import { formatFullPortugueseDate, formatDateToISO } from '../utils/dateUtils.ts';
+import {
+  formatFullPortugueseDate,
+  canPartnerBookSlot,
+} from '../utils/dateUtils.ts';
 import confetti from 'canvas-confetti';
 import {
   Calendar,
@@ -33,6 +36,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   onBookingSuccess,
 }) => {
   const {
+    agencies,
     partners,
     currentPartner,
     currentUser,
@@ -221,11 +225,16 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       return;
     }
 
-    const todayIso = formatDateToISO(new Date());
     const bookingDateIso = slot.date || existingBooking.slotDate || '';
-    if (!isAgencyActor && bookingDateIso <= todayIso) {
+    const bookingStartTime = slot.startTime || existingBooking.slotStartTime || '';
+    const slotAgency = agencies.find((a) => a.id === targetAgencyId);
+    const check = canPartnerBookSlot(
+      { date: bookingDateIso, startTime: bookingStartTime },
+      slotAgency
+    );
+    if (!isAgencyActor && !check.allowed) {
       setErrorMsg(
-        'Agendamentos passados e do dia não podem ser excluídos por parceiros.'
+        check.reason || 'Este agendamento não pode mais ser excluído por parceiros.'
       );
       return;
     }
@@ -274,13 +283,19 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const todayIso = formatDateToISO(new Date());
     const bookingDateIso = slot.date || existingBooking?.slotDate || '';
-    if (!isAgencyActor && bookingDateIso <= todayIso) {
+    const bookingStartTime = slot.startTime || existingBooking?.slotStartTime || '';
+    const slotAgency = agencies.find((a) => a.id === targetAgencyId);
+    const check = canPartnerBookSlot(
+      { date: bookingDateIso, startTime: bookingStartTime },
+      slotAgency
+    );
+    if (!isAgencyActor && !check.allowed) {
       setErrorMsg(
-        existingBooking
-          ? 'Agendamentos passados e do dia não podem ser editados por parceiros.'
-          : 'Agendamentos para parceiros só são permitidos a partir do próximo dia.'
+        check.reason ||
+          (existingBooking
+            ? 'Este agendamento não pode mais ser editado por parceiros.'
+            : 'Inclusão não permitida pelas configurações desta agência.')
       );
       return;
     }

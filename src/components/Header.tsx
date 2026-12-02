@@ -12,6 +12,7 @@ import {
   Eye,
   ArrowLeft,
   BarChart3,
+  Settings,
 } from 'lucide-react';
 
 interface HeaderProps {
@@ -450,6 +451,26 @@ export const Header: React.FC<HeaderProps> = () => {
                       <span>Voltar ao Painel Master</span>
                     </button>
                   )}
+
+                {isAgencyView && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAgencyActiveView(
+                        agencyActiveView === 'settings' ? 'schedule' : 'settings'
+                      );
+                      setIsMenuOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-3 px-4 py-2.5 text-left text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                      agencyActiveView === 'settings'
+                        ? 'bg-cyan-500/20 text-cyan-300'
+                        : 'text-slate-200 hover:bg-slate-800 hover:text-white'
+                    }`}
+                  >
+                    <Settings className="w-4 h-4 text-cyan-400 shrink-0" />
+                    <span>Configurações</span>
+                  </button>
+                )}
 
                 <button
                   type="button"

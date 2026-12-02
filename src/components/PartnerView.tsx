@@ -10,6 +10,7 @@ import {
   formatPortugueseDate,
   formatFullPortugueseDate,
   downloadICS,
+  canPartnerBookSlot,
 } from '../utils/dateUtils.ts';
 import { parseFidelizacaoValor } from '../utils/currencyUtils.ts';
 import {
@@ -315,7 +316,8 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
       if (!weekDateSet.has(slot.date)) return false;
       if (slot.status === 'available') {
         if (!selectedAgencyId) return false;
-        if (slot.date <= todayIso) return false;
+        const slotAgency = agencies.find((ag) => ag.id === slot.agencyId);
+        if (!canPartnerBookSlot(slot, slotAgency).allowed) return false;
         return true;
       }
       if (slot.status === 'booked') {
@@ -331,6 +333,7 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
   }, [
     slots,
     bookings,
+    agencies,
     activePartner.id,
     activeConstrutoraNameLower,
     isConstrutora,
@@ -608,7 +611,14 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
       ? slots.find((s) => s.id === targetBooking.slotId)
       : undefined;
     const bookingDateIso = targetSlot?.date || targetBooking?.slotDate || '';
-    if (bookingDateIso && bookingDateIso <= todayIso) {
+    const bookingStartTime = targetSlot?.startTime || targetBooking?.slotStartTime || '';
+    const slotAgency = agencies.find(
+      (ag) => ag.id === (targetSlot?.agencyId || targetBooking?.agencyId)
+    );
+    if (
+      bookingDateIso &&
+      !canPartnerBookSlot({ date: bookingDateIso, startTime: bookingStartTime }, slotAgency).allowed
+    ) {
       setCancellingBookingId(null);
       return;
     }
@@ -619,8 +629,9 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
   const handlePartnerBookSlot = (slot: TimeSlot, booking?: Booking) => {
     if (isConstrutora) return;
     const slotDateIso = slot.date || booking?.slotDate || '';
-    // Block past days and today for both new bookings and editing/deleting existing bookings by partners
-    if (slotDateIso <= todayIso) {
+    const slotStartTime = slot.startTime || booking?.slotStartTime || '';
+    const slotAgency = agencies.find((ag) => ag.id === (slot.agencyId || booking?.agencyId));
+    if (!canPartnerBookSlot({ date: slotDateIso, startTime: slotStartTime }, slotAgency).allowed) {
       return;
     }
     if (onBookSlot) onBookSlot(slot, booking);

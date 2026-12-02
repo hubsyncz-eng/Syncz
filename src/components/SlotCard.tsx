@@ -1,7 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { TimeSlot, Booking, BookingOutcome, BookingSegmento } from '../types/index.ts';
 import { useRealtime } from '../context/RealtimeContext.tsx';
-import { formatPortugueseDate, formatDateToISO } from '../utils/dateUtils.ts';
+import {
+  formatPortugueseDate,
+  formatDateToISO,
+  canPartnerBookSlot,
+} from '../utils/dateUtils.ts';
 import {
   Clock,
   CalendarPlus,
@@ -173,12 +177,18 @@ export const SlotCard: React.FC<SlotCardProps> = ({
 
   const todayIso = formatDateToISO(new Date());
   const bookingDateIso = slot.date || booking?.slotDate || '';
+  const slotAgency =
+    agencies.find((a) => a.id === (booking?.agencyId || slot.agencyId)) || currentAgency;
+  const partnerBookingCheck = canPartnerBookSlot(
+    { date: bookingDateIso, startTime: slot.startTime || booking?.slotStartTime },
+    slotAgency
+  );
   const isPartnerInclusionBlocked =
     (activeRole === 'partner' || activeRole === 'construtora') &&
     !isBooked &&
-    slot.date <= todayIso;
+    !partnerBookingCheck.allowed;
   const isPartnerEditBlocked =
-    activeRole === 'partner' && isBooked && bookingDateIso <= todayIso;
+    activeRole === 'partner' && isBooked && !partnerBookingCheck.allowed;
 
   const activeConstrutoraProfile = isReadOnlyConstrutora
     ? partners.find((p) => p.id === activePartnerId) || currentPartner
@@ -206,7 +216,7 @@ export const SlotCard: React.FC<SlotCardProps> = ({
   if (activeRole === 'partner' || activeRole === 'construtora') {
     if (isBooked && !isBookedByCurrentPartner) return null;
     if (isLocked) return null;
-    if (!isBooked && slot.date <= todayIso) return null;
+    if (!isBooked && !partnerBookingCheck.allowed) return null;
   }
 
   const activeAgencyId =
@@ -261,8 +271,6 @@ export const SlotCard: React.FC<SlotCardProps> = ({
       : [];
   const cpfBookingCount = matchingCpfBookings.length;
 
-  const slotAgency =
-    agencies.find((a) => a.id === (booking?.agencyId || slot.agencyId)) || currentAgency;
   const fullClientName = formatTitleCase(
     booking?.clientName || booking?.partnerRepresentative || 'Cliente'
   );
@@ -296,11 +304,13 @@ export const SlotCard: React.FC<SlotCardProps> = ({
           ? undefined
           : isBooked && booking
             ? isPartnerEditBlocked
-              ? 'Agendamentos passados e do dia não podem ser editados ou excluídos por parceiros'
+              ? partnerBookingCheck.reason ||
+                'Este agendamento não pode ser editado ou excluído por parceiros'
               : 'Clique no card para editar este agendamento'
             : !isBooked
               ? isPartnerInclusionBlocked
-                ? 'Agendamentos para parceiros só são permitidos a partir do próximo dia'
+                ? partnerBookingCheck.reason ||
+                  'Agendamento não disponível segundo a regra desta agência'
                 : 'Clique para agendar este horário'
               : undefined
       }

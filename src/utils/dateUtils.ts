@@ -30,6 +30,69 @@ export function formatDateToISO(d: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+export function getNextBusinessDayISO(baseDate: Date = new Date()): string {
+  let candidate = addDays(baseDate, 1);
+  while (candidate.getDay() === 0 || candidate.getDay() === 6) {
+    candidate = addDays(candidate, 1);
+  }
+  return formatDateToISO(candidate);
+}
+
+export function canPartnerBookSlot(
+  slot: { date: string; startTime?: string },
+  agency?: {
+    partnerBookingRule?: 'same_day' | 'previous_day';
+    partnerBookingCutoffTime?: string;
+  } | null,
+  nowDate: Date = new Date()
+): { allowed: boolean; reason?: string } {
+  const todayIso = formatDateToISO(nowDate);
+  const currentHHMM = `${String(nowDate.getHours()).padStart(2, '0')}:${String(
+    nowDate.getMinutes()
+  ).padStart(2, '0')}`;
+
+  if (!slot.date || slot.date < todayIso) {
+    return {
+      allowed: false,
+      reason: 'Agendamentos em datas passadas não podem ser incluídos ou alterados por parceiros.',
+    };
+  }
+
+  const rule = agency?.partnerBookingRule || 'previous_day';
+  const cutoffTime = (agency?.partnerBookingCutoffTime || '18:00').trim();
+
+  if (rule === 'same_day') {
+    if (slot.date === todayIso) {
+      if (slot.startTime && slot.startTime <= currentHHMM) {
+        return {
+          allowed: false,
+          reason: 'Este horário de hoje já iniciou ou foi encerrado.',
+        };
+      }
+      return { allowed: true };
+    }
+    return { allowed: true };
+  }
+
+  // rule === 'previous_day' (Dia anterior)
+  if (slot.date === todayIso) {
+    return {
+      allowed: false,
+      reason: 'Esta agência permite inclusão de agendamentos somente até o dia anterior.',
+    };
+  }
+
+  const nextBizDayIso = getNextBusinessDayISO(nowDate);
+  if (slot.date <= nextBizDayIso && cutoffTime && currentHHMM > cutoffTime) {
+    return {
+      allowed: false,
+      reason: `O horário limite desta agência (${cutoffTime}) para incluir agendamentos para o próximo dia útil já encerrou.`,
+    };
+  }
+
+  return { allowed: true };
+}
+
 export function formatNumericDate(dateStr: string): string {
   if (!dateStr) return '';
   const [year, month, day] = dateStr.split('-');

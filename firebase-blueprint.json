@@ -19,6 +19,8 @@
         "badgeColor": { "type": "string", "maxLength": 50 },
         "status": { "type": "string", "enum": ["active", "suspended"] },
         "password": { "type": "string", "maxLength": 100 },
+        "partnerBookingRule": { "type": "string", "enum": ["same_day", "previous_day"] },
+        "partnerBookingCutoffTime": { "type": "string", "maxLength": 10 },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "name", "email"]
