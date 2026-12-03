@@ -710,9 +710,12 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
     return map;
   }, [filteredSlots, weekDays]);
 
+  const hasSearchQuery = Boolean(searchTerm.trim());
+
   // Confirmed bookings list:
+  // - When searchTerm is typed: search across all bookings of the agency regardless of date or status filters below
   // - When Comitê or Pendentes is selected: show all matching bookings regardless of date
-  // - Otherwise: respect the active day or week filter (effectiveDayFilter or weekDateSet) as well as statusFilter and searchTerm
+  // - Otherwise: respect the active day or week filter (effectiveDayFilter or weekDateSet) as well as statusFilter
   const filteredBookings = useMemo(() => {
     return bookings
       .filter((b) => {
@@ -721,6 +724,10 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
         const bAgencyId = b.agencyId || slot?.agencyId;
         if (bAgencyId !== activeAgencyId) return false;
         if (slot?.agencyId && slot.agencyId !== activeAgencyId) return false;
+
+        if (hasSearchQuery) {
+          return matchesBookingSearch(b, searchTerm);
+        }
 
         const bookingDate = slot?.date || b.slotDate || '';
         if (!isAllDatesStatusFilter) {
@@ -731,7 +738,6 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
           }
         }
 
-        if (!matchesBookingSearch(b, searchTerm)) return false;
         if (!matchesBookingStatusFilter(b, statusFilter, bookingDate)) return false;
         return true;
       })
@@ -748,6 +754,7 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
   }, [
     bookings,
     slots,
+    hasSearchQuery,
     isAllDatesStatusFilter,
     searchTerm,
     statusFilter,
@@ -758,9 +765,9 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
   ]);
 
   // Confirmed bookings count for the Agendados button:
-  // When Comitê or Pendentes is active, still show the count for the selected day/week on the Agendados button
+  // When searching or when Comitê/Pendentes is active, keep showing the count for the selected day/week on the Agendados button
   const periodBookingsCount = useMemo(() => {
-    if (!isAllDatesStatusFilter) {
+    if (!isAllDatesStatusFilter && !hasSearchQuery) {
       return filteredBookings.length;
     }
     return bookings.filter((b) => {
@@ -776,18 +783,22 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
       } else {
         if (!weekDateSet.has(bookingDate)) return false;
       }
-      if (!matchesBookingSearch(b, searchTerm)) return false;
+      if (!hasSearchQuery && !matchesBookingStatusFilter(b, statusFilter, bookingDate)) {
+        return false;
+      }
       return true;
     }).length;
   }, [
     isAllDatesStatusFilter,
+    hasSearchQuery,
     filteredBookings.length,
     bookings,
     slots,
     activeAgencyId,
     effectiveDayFilter,
     weekDateSet,
-    searchTerm,
+    statusFilter,
+    todayIso,
   ]);
 
   // Quick status counts:
@@ -2198,7 +2209,7 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
       </div>
 
       {/* TAB 1: AVAILABLE SLOTS */}
-      {activeTab === 'calendar' && (
+      {activeTab === 'calendar' && !hasSearchQuery && (
         <div className="space-y-4">
           {displayDays.length === 0 || filteredSlots.length === 0 ? (
             <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-10 text-center text-slate-400 text-xs">
@@ -2249,7 +2260,7 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
       )}
 
       {/* TAB 2: CONFIRMED BOOKINGS */}
-      {activeTab === 'bookings' && (
+      {(activeTab === 'bookings' || hasSearchQuery) && (
         <div className="space-y-3">
           {/* Bookings Table / Cards */}
           {filteredBookings.length === 0 ? (

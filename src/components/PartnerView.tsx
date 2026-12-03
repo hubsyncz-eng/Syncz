@@ -364,13 +364,28 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
     return filteredSlots.length;
   }, [filteredSlots, selectedAgencyId, isSelectedAgencyAllowed]);
 
+  const hasSearchQuery = Boolean(searchTerm.trim());
+
   // Partner's / Construtora's bookings:
+  // - When searchTerm is typed: search across all bookings belonging to the partner/construtora regardless of agency, date, or status filters below
   // - When Comitê or Pendentes is selected: show all matching bookings regardless of date
-  // - Otherwise: respect the active day or week filter (effectiveDayFilter or weekDateSet), agency filter, status filter, and searchTerm
+  // - Otherwise: respect the active day or week filter (effectiveDayFilter or weekDateSet), agency filter, and status filter
   const myBookings = useMemo(() => {
     return bookings
       .filter((b) => {
         if (b.status !== 'confirmed') return false;
+
+        if (isConstrutora) {
+          if (!doesBookingBelongToConstrutora(b)) return false;
+        } else {
+          if (b.partnerId !== activePartner.id) return false;
+        }
+
+        if (hasSearchQuery) {
+          if (!allowedAgencies.some((ag) => ag.id === b.agencyId)) return false;
+          return matchesBookingSearch(b, searchTerm);
+        }
+
         if (selectedAgencyId) {
           if (b.agencyId !== selectedAgencyId) return false;
         } else {
@@ -388,13 +403,6 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
           }
         }
 
-        if (isConstrutora) {
-          if (!doesBookingBelongToConstrutora(b)) return false;
-        } else {
-          if (b.partnerId !== activePartner.id) return false;
-        }
-
-        if (!matchesBookingSearch(b, searchTerm)) return false;
         if (!matchesBookingStatusFilter(b, statusFilter, bookingDate)) return false;
         return true;
       })
@@ -414,6 +422,7 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
     activePartner.id,
     activeConstrutoraNameLower,
     isConstrutora,
+    hasSearchQuery,
     selectedAgencyId,
     allowedAgencies,
     effectiveDayFilter,
@@ -424,9 +433,9 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
     todayIso,
   ]);
 
-  // Count for the Meus Agendamentos button (when Comitê or Pendentes is active, keep showing the count for the selected day/week)
+  // Count for the Meus Agendamentos button (when searching or when Comitê/Pendentes is active, keep showing the count for the selected day/week)
   const periodMyBookingsCount = useMemo(() => {
-    if (!isAllDatesStatusFilter) {
+    if (!isAllDatesStatusFilter && !hasSearchQuery) {
       return myBookings.length;
     }
     return bookings.filter((b) => {
@@ -448,11 +457,14 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
       } else {
         if (b.partnerId !== activePartner.id) return false;
       }
-      if (!matchesBookingSearch(b, searchTerm)) return false;
+      if (!hasSearchQuery && !matchesBookingStatusFilter(b, statusFilter, bookingDate)) {
+        return false;
+      }
       return true;
     }).length;
   }, [
     isAllDatesStatusFilter,
+    hasSearchQuery,
     myBookings.length,
     bookings,
     slots,
@@ -463,7 +475,8 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
     isConstrutora,
     activePartner.id,
     activeConstrutoraNameLower,
-    searchTerm,
+    statusFilter,
+    todayIso,
   ]);
 
   // Quick status counts:
@@ -2214,7 +2227,7 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
       </div>
 
       {/* TAB 1: AVAILABLE SLOTS EXPLORER */}
-      {activeTab === 'available_slots' && !isAllDatesStatusFilter && (
+      {activeTab === 'available_slots' && !isAllDatesStatusFilter && !hasSearchQuery && (
         <div className="space-y-4">
           {!selectedAgencyId && !isConstrutora ? (
             <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-10 text-center text-slate-400 text-xs">
@@ -2273,7 +2286,7 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
       )}
 
       {/* TAB 2: MY BOOKINGS */}
-      {(activeTab === 'my_bookings' || isAllDatesStatusFilter) && (
+      {(activeTab === 'my_bookings' || isAllDatesStatusFilter || hasSearchQuery) && (
         <div className="space-y-3">
           {myBookings.length === 0 ? (
             <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-12 text-center text-slate-400">
