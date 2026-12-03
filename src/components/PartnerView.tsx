@@ -166,20 +166,34 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
             password: 'parceiro123',
           });
 
-  const [activeTab, setActiveTab] = useState<'available_slots' | 'my_bookings'>(
-    isConstrutora ? 'my_bookings' : 'available_slots'
-  );
+  const [activeTab, setActiveTab] = useState<'available_slots' | 'my_bookings'>('my_bookings');
   const [selectedAgencyId, setSelectedAgencyId] = useState<string>('');
   const [weekOffset, setWeekOffset] = useState(0);
 
+  // Today / Day mode state ("Hoje", "Ontem", "Amanhã", etc.) - defaults to true (Hoje)
+  const [isTodayMode, setIsTodayMode] = useState(true);
+  const [dayOffset, setDayOffset] = useState(0);
+
+  // Day filter (when in week mode)
+  const [selectedDayFilter, setSelectedDayFilter] = useState<string | null>(null);
+
+  // Search filter by partner, construtora, client name, or client CPF
+  const [searchTerm, setSearchTerm] = useState('');
+
+  // Status filter (Aprovados, Reprovados, Comitê, Remarcar, Não compareceu, Pendentes)
+  const [statusFilter, setStatusFilter] = useState<QuickStatusFilter>(null);
+
+  // Always open Partner and Construtora views with day filter (Hoje) and showing bookings of the day
   useEffect(() => {
+    setActiveTab('my_bookings');
+    setIsTodayMode(true);
+    setDayOffset(0);
+    setWeekOffset(0);
+    setSelectedDayFilter(null);
     if (isConstrutora) {
-      setActiveTab('my_bookings');
       setSelectedAgencyId('');
-    } else {
-      setActiveTab('available_slots');
     }
-  }, [isConstrutora]);
+  }, [isConstrutora, activePartner.id]);
 
   // Only agencies that have selected/authorized this partner or construtora can be accessed
   const allowedAgencies = useMemo(() => {
@@ -209,19 +223,6 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
     if (!selectedAgencyId) return false;
     return allowedAgencies.some((ag) => ag.id === selectedAgencyId);
   }, [allowedAgencies, selectedAgencyId]);
-
-  // Today / Day mode state ("Hoje", "Ontem", "Amanhã", etc.)
-  const [isTodayMode, setIsTodayMode] = useState(false);
-  const [dayOffset, setDayOffset] = useState(0);
-
-  // Filters (none selected by default -> shows all days)
-  const [selectedDayFilter, setSelectedDayFilter] = useState<string | null>(null);
-
-  // Search filter by partner, construtora, client name, or client CPF
-  const [searchTerm, setSearchTerm] = useState('');
-
-  // Status filter (Aprovados, Reprovados, Remarcar, Não compareceu, Pendentes)
-  const [statusFilter, setStatusFilter] = useState<QuickStatusFilter>(null);
 
   // Cancel dialog
   const [cancellingBookingId, setCancellingBookingId] = useState<string | null>(null);
@@ -302,8 +303,7 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
     return false;
   };
 
-  // All visible slots for this week (before day filter) for the selected agency (or all allowed agencies in Construtora view)
-  // Do not show available slots from past days, only bookings
+  // All available slots for this week (before day filter) for the selected agency (or all allowed agencies)
   const weekVisibleSlots = useMemo(() => {
     if (!isConstrutora && (!selectedAgencyId || !isSelectedAgencyAllowed)) return [];
     if (isConstrutora && selectedAgencyId && !isSelectedAgencyAllowed) return [];
@@ -314,34 +314,20 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
         if (!allowedAgencies.some((ag) => ag.id === slot.agencyId)) return false;
       }
       if (!weekDateSet.has(slot.date)) return false;
-      if (slot.status === 'available') {
-        if (!selectedAgencyId) return false;
-        const slotAgency = agencies.find((ag) => ag.id === slot.agencyId);
-        if (!canPartnerBookSlot(slot, slotAgency).allowed) return false;
-        return true;
-      }
-      if (slot.status === 'booked') {
-        const b = bookings.find((bk) => bk.id === slot.bookingId && bk.status !== 'cancelled');
-        if (!b) return false;
-        if (isConstrutora) {
-          return doesBookingBelongToConstrutora(b);
-        }
-        return b.partnerId === activePartner.id;
-      }
-      return false;
+      if (slot.status !== 'available') return false;
+      if (!selectedAgencyId) return false;
+      const slotAgency = agencies.find((ag) => ag.id === slot.agencyId);
+      if (!canPartnerBookSlot(slot, slotAgency).allowed) return false;
+      return true;
     });
   }, [
     slots,
-    bookings,
     agencies,
-    activePartner.id,
-    activeConstrutoraNameLower,
     isConstrutora,
     weekDateSet,
     selectedAgencyId,
     isSelectedAgencyAllowed,
     allowedAgencies,
-    todayIso,
   ]);
 
   // Effective day filter (either from Hoje/daily mode or day chip click)
@@ -361,72 +347,27 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
     return b.outcome === filter;
   };
 
-  const isFilteringAcrossAllDates =
-    Boolean(searchTerm.trim()) ||
-    Boolean(statusFilter) ||
-    (isConstrutora && !selectedAgencyId && !effectiveDayFilter && weekOffset === 0);
+  // Only Comitê and Pendentes ignore the day/week date filter; all other filters respect the selected day or week
+  const isAllDatesStatusFilter =
+    statusFilter === 'Comitê' || statusFilter === 'Pendentes';
 
-  // Filtered slots for calendar
-  // When searching or filtering by status (or viewing all agencies in Construtora view): search across ALL booked slots
+  // Filtered available slots for the Disponíveis tab
   const filteredSlots = useMemo(() => {
-    if (!isFilteringAcrossAllDates) {
-      const dayFiltered = !effectiveDayFilter
-        ? weekVisibleSlots
-        : weekVisibleSlots.filter((slot) => slot.date === effectiveDayFilter);
-      return dayFiltered;
-    }
+    return !effectiveDayFilter
+      ? weekVisibleSlots
+      : weekVisibleSlots.filter((slot) => slot.date === effectiveDayFilter);
+  }, [weekVisibleSlots, effectiveDayFilter]);
 
-    return slots.filter((slot) => {
-      if (selectedAgencyId) {
-        if (slot.agencyId !== selectedAgencyId) return false;
-      } else {
-        if (!allowedAgencies.some((ag) => ag.id === slot.agencyId)) return false;
-      }
-      if (slot.status !== 'booked' || !slot.bookingId) return false;
-      const b = bookings.find((bk) => bk.id === slot.bookingId && bk.status !== 'cancelled');
-      if (!b) return false;
-      if (isConstrutora) {
-        if (!doesBookingBelongToConstrutora(b)) return false;
-      } else {
-        if (b.partnerId !== activePartner.id) return false;
-      }
-      if (!matchesBookingSearch(b, searchTerm)) return false;
-      if (!matchesBookingStatusFilter(b, statusFilter, slot.date)) return false;
-      return true;
-    });
-  }, [
-    weekVisibleSlots,
-    effectiveDayFilter,
-    isFilteringAcrossAllDates,
-    searchTerm,
-    statusFilter,
-    slots,
-    bookings,
-    selectedAgencyId,
-    allowedAgencies,
-    isConstrutora,
-    activePartner.id,
-    activeConstrutoraNameLower,
-    todayIso,
-  ]);
-
-  // Available slots count (only starting from the next day for partners and for the selected agency/day/week)
+  // Available slots count for the selected agency and active day/week filter
   const availableThisWeekCount = useMemo(() => {
     if (!selectedAgencyId || !isSelectedAgencyAllowed) return 0;
-    return weekVisibleSlots.filter((s) => {
-      if (effectiveDayFilter && s.date !== effectiveDayFilter) return false;
-      return s.status === 'available';
-    }).length;
-  }, [weekVisibleSlots, effectiveDayFilter, selectedAgencyId, isSelectedAgencyAllowed]);
+    return filteredSlots.length;
+  }, [filteredSlots, selectedAgencyId, isSelectedAgencyAllowed]);
 
-  // Partner's / Construtora's bookings filtered by selected agency, week, or specific day,
-  // OR across ALL bookings (futuros, presentes e passados) in date order when in Construtora view or searching/filtering by status
+  // Partner's / Construtora's bookings:
+  // - When Comitê or Pendentes is selected: show all matching bookings regardless of date
+  // - Otherwise: respect the active day or week filter (effectiveDayFilter or weekDateSet), agency filter, status filter, and searchTerm
   const myBookings = useMemo(() => {
-    const showAllDatesForBookings =
-      Boolean(searchTerm.trim()) ||
-      Boolean(statusFilter) ||
-      (isConstrutora && !effectiveDayFilter && weekOffset === 0);
-
     return bookings
       .filter((b) => {
         if (b.status !== 'confirmed') return false;
@@ -439,7 +380,7 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
         const slot = slots.find((sl) => sl.id === b.slotId);
         const bookingDate = slot?.date || b.slotDate || '';
 
-        if (!showAllDatesForBookings) {
+        if (!isAllDatesStatusFilter) {
           if (effectiveDayFilter) {
             if (bookingDate !== effectiveDayFilter) return false;
           } else {
@@ -476,14 +417,58 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
     selectedAgencyId,
     allowedAgencies,
     effectiveDayFilter,
-    weekOffset,
     weekDateSet,
     searchTerm,
     statusFilter,
+    isAllDatesStatusFilter,
     todayIso,
   ]);
 
-  // Quick status counts across all confirmed bookings of this partner/construtora (for the selected agency or allowed agencies)
+  // Count for the Meus Agendamentos button (when Comitê or Pendentes is active, keep showing the count for the selected day/week)
+  const periodMyBookingsCount = useMemo(() => {
+    if (!isAllDatesStatusFilter) {
+      return myBookings.length;
+    }
+    return bookings.filter((b) => {
+      if (b.status !== 'confirmed') return false;
+      if (selectedAgencyId) {
+        if (b.agencyId !== selectedAgencyId) return false;
+      } else {
+        if (!allowedAgencies.some((ag) => ag.id === b.agencyId)) return false;
+      }
+      const slot = slots.find((sl) => sl.id === b.slotId);
+      const bookingDate = slot?.date || b.slotDate || '';
+      if (effectiveDayFilter) {
+        if (bookingDate !== effectiveDayFilter) return false;
+      } else {
+        if (!weekDateSet.has(bookingDate)) return false;
+      }
+      if (isConstrutora) {
+        if (!doesBookingBelongToConstrutora(b)) return false;
+      } else {
+        if (b.partnerId !== activePartner.id) return false;
+      }
+      if (!matchesBookingSearch(b, searchTerm)) return false;
+      return true;
+    }).length;
+  }, [
+    isAllDatesStatusFilter,
+    myBookings.length,
+    bookings,
+    slots,
+    selectedAgencyId,
+    allowedAgencies,
+    effectiveDayFilter,
+    weekDateSet,
+    isConstrutora,
+    activePartner.id,
+    activeConstrutoraNameLower,
+    searchTerm,
+  ]);
+
+  // Quick status counts:
+  // - Comitê and Pendentes are counted across all dates (indifferent to date)
+  // - Other status filters (Aprovado, Reprovado, Remarcar, Não compareceu) respect the selected day/week filter
   const statusFilterCounts = useMemo(() => {
     const counts = {
       Aprovado: 0,
@@ -505,18 +490,27 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
       } else {
         if (b.partnerId !== activePartner.id) return;
       }
+      if (!matchesBookingSearch(b, searchTerm)) return;
 
       const slot = slots.find((sl) => sl.id === b.slotId);
       const bookingDate = slot?.date || b.slotDate || '';
 
-      if (b.outcome === 'Aprovado') counts.Aprovado += 1;
-      else if (b.outcome === 'Reprovado') counts.Reprovado += 1;
-      else if (b.outcome === 'Comitê') counts.Comitê += 1;
-      else if (b.outcome === 'Remarcar') counts.Remarcar += 1;
-      else if (b.outcome === 'Não compareceu') counts['Não compareceu'] += 1;
-
+      if (b.outcome === 'Comitê') {
+        counts.Comitê += 1;
+      }
       if (!b.outcome && Boolean(bookingDate) && bookingDate < todayIso) {
         counts.Pendentes += 1;
+      }
+
+      const isInSelectedPeriod = effectiveDayFilter
+        ? bookingDate === effectiveDayFilter
+        : weekDateSet.has(bookingDate);
+
+      if (isInSelectedPeriod) {
+        if (b.outcome === 'Aprovado') counts.Aprovado += 1;
+        else if (b.outcome === 'Reprovado') counts.Reprovado += 1;
+        else if (b.outcome === 'Remarcar') counts.Remarcar += 1;
+        else if (b.outcome === 'Não compareceu') counts['Não compareceu'] += 1;
       }
     });
     return counts;
@@ -529,6 +523,9 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
     activePartner.id,
     activeConstrutoraNameLower,
     todayIso,
+    effectiveDayFilter,
+    weekDateSet,
+    searchTerm,
   ]);
 
   // Group all week visible slots by date (to filter out days with no schedule)
@@ -546,45 +543,18 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
     return map;
   }, [weekVisibleSlots, weekDays]);
 
-  // Days of the week that actually have at least one schedule
+  // Days of the week that actually have at least one available schedule
   const activeWeekDays = useMemo(() => {
     return weekDays.filter((wd) => (allWeekSlotsByDate.get(wd.dateStr) || []).length > 0);
   }, [weekDays, allWeekSlotsByDate]);
 
-  // Dynamic days when searching or filtering by status across all dates (past, present, future)
-  const searchDays = useMemo(() => {
-    if (!isFilteringAcrossAllDates) return [];
-    const uniqueDates = Array.from(new Set(filteredSlots.map((s) => s.date))).sort();
-    return uniqueDates.map((dateStr) => {
-      const parts = dateStr.split('-');
-      const d =
-        parts.length === 3
-          ? new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10))
-          : new Date(dateStr + 'T12:00:00');
-      const dayOfWeek = d.getDay();
-      return {
-        dateStr,
-        dateObj: d,
-        dayOfWeek,
-        label: DAYS_OF_WEEK.find((dw) => dw.id === dayOfWeek)?.name || '',
-        short: DAYS_OF_WEEK.find((dw) => dw.id === dayOfWeek)?.short || '',
-      };
-    });
-  }, [filteredSlots, isFilteringAcrossAllDates]);
-
-  // Days to render in the calendar tab
-  const displayDays = useMemo(() => {
-    if (isFilteringAcrossAllDates) {
-      return searchDays;
-    }
-    return activeWeekDays;
-  }, [isFilteringAcrossAllDates, searchDays, activeWeekDays]);
+  // Days to render in the Disponíveis tab
+  const displayDays = activeWeekDays;
 
   // Group filtered slots by date
   const slotsByDate = useMemo(() => {
     const map = new Map<string, TimeSlot[]>();
-    const daysToMap = isFilteringAcrossAllDates ? searchDays : weekDays;
-    daysToMap.forEach((wd) => map.set(wd.dateStr, []));
+    weekDays.forEach((wd) => map.set(wd.dateStr, []));
 
     filteredSlots.forEach((slot) => {
       const list = map.get(slot.date) || [];
@@ -594,7 +564,7 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
     });
 
     return map;
-  }, [filteredSlots, isFilteringAcrossAllDates, searchDays, weekDays]);
+  }, [filteredSlots, weekDays]);
 
   const sortedPartners = useMemo(() => {
     return [...partners]
@@ -1955,7 +1925,13 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
           <input
             type="text"
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => {
+              const val = e.target.value;
+              setSearchTerm(val);
+              if (val.trim() && activeTab === 'available_slots') {
+                setActiveTab('my_bookings');
+              }
+            }}
             placeholder="Buscar agendamento por parceiro, construtora, nome ou CPF do cliente..."
             className="w-full pl-9 pr-8 py-2 rounded-xl bg-slate-950 border border-cyan-500/45 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-cyan-400 transition-colors"
           />
@@ -2087,7 +2063,7 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
                   if (isTodayMode) {
                     setIsTodayMode(false);
                     setDayOffset(0);
-                    setSelectedDayFilter(wd.dateStr);
+                    setSelectedDayFilter(wd.dateStr === targetDayDate.dateStr ? null : wd.dateStr);
                   } else {
                     setSelectedDayFilter((prev) => (prev === wd.dateStr ? null : wd.dateStr));
                   }
@@ -2104,7 +2080,7 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
           </div>
         </div>
 
-        {/* Buttons below the days: Horários da Semana, Meus Agendamentos, Pendentes, Comitê & Status Filter */}
+        {/* Buttons below the days: Disponíveis, Meus Agendamentos, Pendentes, Comitê & Status Filter */}
         <div className="grid grid-cols-2 sm:flex sm:flex-wrap lg:flex-nowrap items-center gap-1.5 sm:gap-2">
           <button
             type="button"
@@ -2123,9 +2099,7 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
             }`}
           >
             <CalendarDays className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-            <span className="truncate">
-              Horários da Semana ({availableThisWeekCount}<span className="hidden sm:inline"> disponíveis</span>)
-            </span>
+            <span className="truncate">Disponíveis ({availableThisWeekCount})</span>
           </button>
 
           <button
@@ -2145,7 +2119,7 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
             }`}
           >
             <CalendarCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-            <span className="truncate">Meus Agendamentos ({myBookings.length})</span>
+            <span className="truncate">Meus Agendamentos ({periodMyBookingsCount})</span>
           </button>
 
           <button
@@ -2219,6 +2193,9 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
               onChange={(e) => {
                 const val = e.target.value as QuickStatusFilter | '';
                 setStatusFilter(val ? val : null);
+                if (val) {
+                  setActiveTab('my_bookings');
+                }
               }}
               className="syncz-agency-select w-full sm:w-40 md:w-44 px-2.5 py-2 rounded-xl bg-slate-950 border border-cyan-500/45 text-[11px] sm:text-xs font-semibold text-white focus:outline-none focus:border-cyan-400 transition-colors cursor-pointer"
             >
@@ -2236,26 +2213,24 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
         </div>
       </div>
 
-      {/* TAB 1: AVAILABLE SLOTS EXPLORER (when no status filter is active) */}
-      {activeTab === 'available_slots' && !statusFilter && (
+      {/* TAB 1: AVAILABLE SLOTS EXPLORER */}
+      {activeTab === 'available_slots' && !isAllDatesStatusFilter && (
         <div className="space-y-4">
-          {!selectedAgencyId && !isConstrutora && !isFilteringAcrossAllDates ? (
+          {!selectedAgencyId && !isConstrutora ? (
             <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-10 text-center text-slate-400 text-xs">
-              Selecione uma agência acima para visualizar os horários desta agência.
+              Selecione uma agência acima para visualizar os horários disponíveis desta agência.
             </div>
           ) : displayDays.length === 0 || filteredSlots.length === 0 ? (
             <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-10 text-center text-slate-400 text-xs">
-              {searchTerm.trim()
-                ? `Nenhum agendamento encontrado para "${searchTerm}".`
-                : isTodayMode
-                  ? 'Nenhum horário aberto para este dia nesta agência.'
-                  : 'Nenhum horário aberto para esta semana nesta agência.'}
+              {isTodayMode
+                ? 'Nenhum horário disponível para este dia nesta agência.'
+                : 'Nenhum horário disponível para esta semana nesta agência.'}
             </div>
           ) : (
             /* Weekly Slots List Directly on Background */
             <div className="space-y-4 w-full">
               {displayDays.map((wd) => {
-                if (!isFilteringAcrossAllDates && effectiveDayFilter && effectiveDayFilter !== wd.dateStr) {
+                if (effectiveDayFilter && effectiveDayFilter !== wd.dateStr) {
                   return null;
                 }
 
@@ -2297,8 +2272,8 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
         </div>
       )}
 
-      {/* TAB 2: MY BOOKINGS (or when a status filter is selected in the header) */}
-      {(activeTab === 'my_bookings' || Boolean(statusFilter)) && (
+      {/* TAB 2: MY BOOKINGS */}
+      {(activeTab === 'my_bookings' || isAllDatesStatusFilter) && (
         <div className="space-y-3">
           {myBookings.length === 0 ? (
             <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-12 text-center text-slate-400">
@@ -2316,8 +2291,8 @@ export const PartnerView: React.FC<PartnerViewProps> = ({
                   : statusFilter
                     ? 'Clique em outro filtro de status ou limpe o filtro para visualizar os demais agendamentos.'
                     : isConstrutora
-                      ? 'Consulte a aba de horários da semana para visualizar a agenda.'
-                      : 'Explore a aba de horários da semana e clique em um horário aberto para preencher os dados do agendamento com confirmação automática imediata.'}
+                      ? 'Consulte a aba de disponíveis para visualizar os horários abertos.'
+                      : 'Explore a aba de disponíveis e clique em um horário aberto para preencher os dados do agendamento com confirmação automática imediata.'}
               </p>
               {!searchTerm.trim() && !statusFilter && (
                 <button
